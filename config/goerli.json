@@ -1,0 +1,61 @@
+{
+  "PSP": "0xd8744453f3f5f64362FB6C52eadD0250Be4f45b2",
+  "TIME_LOCK_BLOCKS": 0,
+  "STAKING_POOL_INFO": [
+    {
+      "name": "SPSP1",
+      "symbol": "SPSP1"
+    },
+    {
+      "name": "SPSP2",
+      "symbol": "SPSP2"
+    },
+    {
+      "name": "SPSP3",
+      "symbol": "SPSP3"
+    }
+  ],
+  "STAKING_POOL_ADDRESSES": [
+    {
+      "name": "SPSP1",
+      "address": "0xe410B687FD62CFfe1218BC6F9342eA61b8265d91"
+    },
+    {
+      "name": "SPSP2",
+      "address": "0x076fDe899441511802f8AF8247763FeD8C747f47"
+    },
+    {
+      "name": "SPSP3",
+      "address": "0xCC76E889E8122933A3B0210bB3229A7d9cF03DD2"
+    }
+  ],
+  "v2": {
+    "PSP": "0xd8744453f3f5f64362FB6C52eadD0250Be4f45b2",
+    "WETH": "0xdfcea9088c8a88a76ff74892c1457c17dfeef9c1",
+    "BPT": "0xdedb0a5abc452164fd241da019741026f6efdc74",
+    "stkPSPBpt": "0x21b1190d51c11eb67f7fcafacff8d7976f65e76f",
+    "balancerVault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+    "poolId": "0xdedb0a5abc452164fd241da019741026f6efdc74000200000000000000000223",
+    "govCoMultisig": "0x1B57775fb52B9FC01cD05AF9f5C0f37E14706bf3",
+    "sePSP": {
+      "timeLockDuration": 120,
+      "minTimeLockDuration": 0,
+      "maxTimeLockDuration": 2592000,
+      "address": "0xFef5392ac7cE391dD63838a73E6506F9948A9Afa"
+    },
+    "sePSP2": {
+      "timeLockDuration": 120,
+      "minTimeLockDuration": 100,
+      "maxTimeLockDuration": 2592000,
+      "address": "0x2e445Be127FC9d406dC4eD3E320B0f5A020cb4A0"
+    },
+    "vsePSP": {
+      "__comment": "Not final values",
+      "merkleRoot": "0x8069ec0f7b52cc47a0a0dec6a2bf0e72c8e3fe1a471ed91fe75e16bcec7a80a9",
+      "onlyClaimer": true,
+      "vestingStart": 1668163170,
+      "vestingPeriodSeconds": 1296000,
+      "claimingDuration": 259200
+    }
+  }
+}

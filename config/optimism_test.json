@@ -1,0 +1,50 @@
+{
+  "PSP": "0x326Aec8d7d99d1D6022c57C5f6194D2a7867227d",
+  "v2": {
+    "PSP": "0x326Aec8d7d99d1D6022c57C5f6194D2a7867227d",
+    "WETH": "0x4200000000000000000000000000000000000006",
+    "balancerVault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+    "BPT": "0xd501E07c1B0640a4be471ea6A0a29e2F34788B18",
+    "poolId": "0xd501e07c1b0640a4be471ea6a0a29e2f34788b18000200000000000000000160",
+    "PSPfaucet": "0x33e35C9068948389eCa7178BB84116171CdC99ec",
+    "sePSP": {
+      "timeLockDuration": 0,
+      "minTimeLockDuration": 0,
+      "maxTimeLockDuration": 13824000,
+      "address": "0x52180b5633b58778c50c48cb8361980E5E622Da5"
+    },
+    "sePSP2": {
+      "timeLockDuration": 0,
+      "minTimeLockDuration": 0,
+      "maxTimeLockDuration": 13824000,
+      "address": "0xf0E282eeFa74F88CfC729b7ead2650CD4E017F03"
+    }
+  },
+  "XYZ": "0xE0B197133ec7E2Db9Cb574B1e3da21b93F6e3CbF",
+  "v3": {
+    "XYZ": "0xE0B197133ec7E2Db9Cb574B1e3da21b93F6e3CbF",
+    "seXYZ": {
+      "timeLockDuration": 0,
+      "minTimeLockDuration": 0,
+      "maxTimeLockDuration": 13824000,
+      "address": "0x7AddAA70307C2b73f3D1f53c8bB8E589c293F9e9"
+    },
+    "MiroMigrator": "0xa2929061614DaFf65E64e8D35B261A54574ca529",
+    "balancerVault": "0xBA12222222228d8Ba445958a75a0704d566BF2C8",
+    "BalancerHelpers": "0x8E9aa87E45e92bad84D5F8DD1bff34Fb92637dE9",
+    "BPT": "0xBe8dDA0753EF6992A28759282585209c98C25de2",
+    "poolId": "0xbe8dda0753ef6992a28759282585209c98c25de2000200000000000000000161",
+    "XYZfaucet": "0x3cEd2e40e8a31f3FA529E8a03Bf344dc423DB2ad",
+    "USDC": "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
+    "WETH": "0x4200000000000000000000000000000000000006",
+    "USDC_WETH_POOL_ID": "0x085edd09c21b33f6b35dfa6ac2c5cd0dbe275799000200000000000000000162",
+    "USDC_WETH_BPT": "0x085Edd09C21B33f6B35DFa6AC2c5Cd0DBe275799",
+    "seUSDC": {
+      "timeLockDuration": 0,
+      "minTimeLockDuration": 0,
+      "maxTimeLockDuration": 13824000
+    },
+    "SE_USDC": "0x26c61723dd5cce86175b077e7a51ac327f0791e1",
+    "SPOKE_POOL": "0x6f26Bf09B1C792e3228e5467807a900A503c0281"
+  }
+}

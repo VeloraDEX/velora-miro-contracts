@@ -1,8 +1,8 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-pragma solidity 0.6.8;
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
 pragma experimental ABIEncoderV2;
 
-import "@openzeppelin/contracts/cryptography/MerkleProof.sol";
+import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
@@ -18,7 +18,7 @@ contract MerkleRedeem is Ownable {
 
     constructor(
         address _token
-    ) public {
+    ) Ownable(msg.sender) {
         token = IERC20(_token);
     }
 

@@ -1,12 +1,9 @@
-//TODO: Check for a newer version
-pragma solidity ^0.8.0;
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
 
-import "openzeppelin-solidity/contracts/token/ERC20/IERC20.sol";
-
-//TODO: Check for a newer version
-import "openzeppelin-solidity/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
-import "openzeppelin-solidity/contracts/access/Ownable.sol";
-import "openzeppelin-solidity/contracts/security/Pausable.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/utils/Pausable.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import "./interfaces/IAcross.sol";
 import "./interfaces/ISeUSDC.sol";
@@ -46,7 +43,7 @@ contract MiroMigrator is Ownable, Pausable {
     // chainid -> BridgeConfig
     mapping(uint256 => BridgeConfig) public bridgeConfigs;
 
-    constructor(IERC20 _USDC, IERC20 _WETH, ISeUSDC _seUSDC, IAcross _spokePool, BridgeConfig[] memory _bridgeConfigs) {
+    constructor(IERC20 _USDC, IERC20 _WETH, ISeUSDC _seUSDC, IAcross _spokePool, BridgeConfig[] memory _bridgeConfigs) Ownable(msg.sender) {
         USDC = _USDC;
         WETH = _WETH;
 

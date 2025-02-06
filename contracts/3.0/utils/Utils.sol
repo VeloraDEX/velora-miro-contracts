@@ -1,15 +1,16 @@
-pragma solidity ^0.8.6;
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
 
-import "openzeppelin-solidity/contracts/token/ERC20/IERC20.sol";
-import "openzeppelin-solidity/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/IERC20Permit.sol";
 
 error PermitFailed();
 error TransferEthFailed();
 
 library Utils {
-    function permit(IERC20 token, bytes memory permit) internal {
-        if (permit.length == 32 * 7) {
-            (bool success, ) = address(token).call(abi.encodePacked(IERC20Permit.permit.selector, permit));
+    function permit(IERC20 token, bytes memory data) internal {
+        if (data.length == 32 * 7) {
+            (bool success, ) = address(token).call(abi.encodePacked(IERC20Permit.permit.selector, data));
             if (!success) {
                 revert PermitFailed();
             }

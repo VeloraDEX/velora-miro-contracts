@@ -1,10 +1,11 @@
-pragma solidity 0.8.6;
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
 
-import "openzeppelin-solidity/contracts/token/ERC20/IERC20.sol";
-import "openzeppelin-solidity/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
-import "openzeppelin-solidity/contracts/access/Ownable.sol";
-import "openzeppelin-solidity/contracts/security/Pausable.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
 import "./Utils.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
+import "@openzeppelin/contracts/utils/Pausable.sol";
 
 error TimelockOutOfRange(uint256 attemptedTimelockDuration);
 error CannotCancelWithdrawalRequest(int256 reqId);
@@ -56,7 +57,7 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
         uint256 _timeLockDuration,
         uint256 _minTimeLockDuration,
         uint256 _maxTimeLockDuration
-    ) ERC20Permit(name) ERC20(name, symbol) {
+    ) Ownable(msg.sender) ERC20Permit(name) ERC20(name, symbol) {
         if (_timeLockDuration < _minTimeLockDuration || _timeLockDuration > _maxTimeLockDuration) {
             revert TimelockOutOfRange(_timeLockDuration);
         }

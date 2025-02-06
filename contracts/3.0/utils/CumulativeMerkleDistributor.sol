@@ -1,10 +1,10 @@
-// SPDX-License-Identifier: GNU AGPLv3
-pragma solidity ^0.8.6;
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
 
 import "solmate/src/utils/SafeTransferLib.sol";
-import "openzeppelin-solidity/contracts/token/ERC20/IERC20.sol";
-import "openzeppelin-solidity/contracts/utils/cryptography/MerkleProof.sol";
-import "openzeppelin-solidity/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
 import "./Utils.sol";
 
 interface IWrapped is IERC20 {
@@ -57,7 +57,7 @@ contract CumulativeMerkleDistributor is Ownable {
 
     /// @notice Constructs RewardsDistributor contract.
     /// @param _token The address of the token to distribute.
-    constructor(address _token, bool _isWrappedNative) {
+    constructor(address _token, bool _isWrappedNative) Ownable(msg.sender) {
         TOKEN = ERC20(_token);
         isWrappedNative = _isWrappedNative;
     }

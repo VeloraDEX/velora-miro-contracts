@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.0;
+pragma solidity 0.8.28;
 
-import "openzeppelin-solidity/contracts/token/ERC20/IERC20.sol";
-import "openzeppelin-solidity/contracts/token/ERC20/extensions/ERC20Votes.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
 import "./utils/TimeLockedERC20.sol";
 import "./utils/Utils.sol";
 
 import "./interfaces/IVault.sol";
 import "./interfaces/ISeUSDC.sol";
 
-error InsufficientAssetsReceived();
+  error InsufficientAssetsReceived();
 
 // use IseUSDC interface
 contract seUSDC is ERC20Votes, TimeLockedERC20 {
@@ -192,17 +192,13 @@ contract seUSDC is ERC20Votes, TimeLockedERC20 {
         }
     }
 
-    function _afterTokenTransfer(address from, address to, uint256 amount) internal override(ERC20, ERC20Votes) {
-        super._afterTokenTransfer(from, to, amount);
-    }
+  function _update(address from, address to, uint256 value) internal override (ERC20, ERC20Votes) {
+    super._update(from, to, value);
+  }
 
-    function _mint(address to, uint256 amount) internal override(ERC20, ERC20Votes) {
-        super._mint(to, amount);
-    }
+  function nonces(address owner) public view virtual override(ERC20Permit, Nonces) returns (uint256) {
+    return super.nonces(owner);
+  }
 
-    function _burn(address account, uint256 amount) internal override(ERC20, ERC20Votes) {
-        super._burn(account, amount);
-    }
-
-    receive() external payable {}
+  receive() external payable {}
 }

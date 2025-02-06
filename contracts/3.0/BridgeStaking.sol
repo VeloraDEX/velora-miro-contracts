@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.0;
+pragma solidity 0.8.28;
 
-import "openzeppelin-solidity/contracts/token/ERC20/IERC20.sol";
-import "openzeppelin-solidity/contracts/access/Ownable.sol";
-import "openzeppelin-solidity/contracts/security/Pausable.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/utils/Pausable.sol";
 
 import "./interfaces/IVault.sol";
 import "./interfaces/ISeUSDC.sol";
@@ -42,7 +42,7 @@ contract BridgeStaking is Ownable, Pausable {
      * @param _USDC The address of token USDC
      * @param _WETH The address of token WETH
      */
-    constructor(address _SPOKE_POOL, IERC20 _USDC, IERC20 _WETH, ISeUSDC _seUSDC) {
+    constructor(address _SPOKE_POOL, IERC20 _USDC, IERC20 _WETH, ISeUSDC _seUSDC) Ownable(msg.sender) {
         SPOKE_POOL = _SPOKE_POOL;
 
         USDC = _USDC;
@@ -57,7 +57,7 @@ contract BridgeStaking is Ownable, Pausable {
      *
      * @param receivedToken  The token being delivered in this transaction (must be USDC or WETH)
      * @param receivedAmount The amount of `receivedToken` delivered
-     * @param _sender       The caller (for reference if needed)
+     * @param {sender}       The caller (for reference if needed)
      * @param updatedMessage Encoded data: (uint256 USDCAmount, uint256 WETHAmount, address beneficiary)
      *
      * @return success True if, after this call, both tokens are received (i.e., "EXECUTED"); false otherwise
@@ -65,7 +65,7 @@ contract BridgeStaking is Ownable, Pausable {
     function handleV3AcrossMessage(
         IERC20 receivedToken,
         uint256 receivedAmount,
-        address _sender,
+        address, // sender
         bytes calldata updatedMessage
     ) external whenNotPaused returns (bool success) {
         require(msg.sender == SPOKE_POOL, "Only the SPOKE_POOL can call this function");

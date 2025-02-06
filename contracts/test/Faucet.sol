@@ -1,4 +1,5 @@
-pragma solidity ^0.8.0;
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity 0.8.28;
 
 interface ERC20 {
     function transfer(address to, uint256 value) external returns (bool);

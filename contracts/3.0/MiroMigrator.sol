@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import "@openzeppelin/contracts/access/Ownable.sol";
-import "@openzeppelin/contracts/utils/Pausable.sol";
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
+import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-import "./interfaces/IAcross.sol";
-import "./interfaces/ISeUSDC.sol";
+import { IAcross } from "./interfaces/IAcross.sol";
+import { ISeUSDC } from "./interfaces/ISeUSDC.sol";
 
-import "./utils/Utils.sol";
+import { Utils } from "./utils/Utils.sol";
 
 contract MiroMigrator is Ownable, Pausable {
     IERC20 public immutable USDC;
@@ -43,7 +43,13 @@ contract MiroMigrator is Ownable, Pausable {
     // chainid -> BridgeConfig
     mapping(uint256 => BridgeConfig) public bridgeConfigs;
 
-    constructor(IERC20 _USDC, IERC20 _WETH, ISeUSDC _seUSDC, IAcross _spokePool, BridgeConfig[] memory _bridgeConfigs) Ownable(msg.sender) {
+    constructor(
+        IERC20 _USDC,
+        IERC20 _WETH,
+        ISeUSDC _seUSDC,
+        IAcross _spokePool,
+        BridgeConfig[] memory _bridgeConfigs
+    ) Ownable(msg.sender) {
         USDC = _USDC;
         WETH = _WETH;
 
@@ -71,11 +77,12 @@ contract MiroMigrator is Ownable, Pausable {
         USDC.transfer(to, USDC.balanceOf(address(this)));
     }
 
-    function migrateUSDCtoSeUSDC(uint256 usdcAmount, uint256 wethAmount, uint256 minBptOut, bytes calldata permitData)
-        external
-        payable
-        whenNotPaused
-    {
+    function migrateUSDCtoSeUSDC(
+        uint256 usdcAmount,
+        uint256 wethAmount,
+        uint256 minBptOut,
+        bytes calldata permitData
+    ) external payable whenNotPaused {
         Utils.permit(USDC, permitData);
 
         // in original implementation, PSP should be burned
@@ -84,7 +91,7 @@ contract MiroMigrator is Ownable, Pausable {
 
         if (msg.value > 0) {
             require(msg.value == wethAmount, "Invalid wethAmount");
-            seUSDC.depositUSDCAndEth{value: msg.value}(usdcAmount, minBptOut, "");
+            seUSDC.depositUSDCAndEth{ value: msg.value }(usdcAmount, minBptOut, "");
         } else {
             WETH.transferFrom(msg.sender, address(this), wethAmount);
             seUSDC.depositUSDCAndWeth(usdcAmount, wethAmount, minBptOut, "");
@@ -151,8 +158,12 @@ contract MiroMigrator is Ownable, Pausable {
         // USDC.transfer(BURN_ADDR, usdcAmount);
 
         // Create the message hash
-        bytes memory message =
-            abi.encode(id, usdcAmount - usdcBridgeData.relayerFee, wethAmount - wethBridgeData.relayerFee, beneficiary);
+        bytes memory message = abi.encode(
+            id,
+            usdcAmount - usdcBridgeData.relayerFee,
+            wethAmount - wethBridgeData.relayerFee,
+            beneficiary
+        );
 
         // bridge USDC
         _bridgeAcross(usdcAmount, false, destChainId, usdcBridgeData, message);

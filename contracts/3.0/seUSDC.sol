@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
-import "./utils/TimeLockedERC20.sol";
-import "./utils/Utils.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { ERC20Votes } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
+import { TimeLockedERC20 } from "./utils/TimeLockedERC20.sol";
+import { Utils } from "./utils/Utils.sol";
 
-import "./interfaces/IVault.sol";
-import "./interfaces/ISeUSDC.sol";
+import { IVault } from "./interfaces/IVault.sol";
+import { ISeUSDC } from "./interfaces/ISeUSDC.sol";
 
-  error InsufficientAssetsReceived();
+error InsufficientAssetsReceived();
 
 // use IseUSDC interface
-contract seUSDC is ERC20Votes, TimeLockedERC20 {
+contract SeUSDC is ERC20Votes, TimeLockedERC20 {
     string constant NAME = "Social Escrowed 20WETH-80USDC BPT";
     string constant SYMBOL = "seUSDC";
 
@@ -55,9 +55,12 @@ contract seUSDC is ERC20Votes, TimeLockedERC20 {
         _deposit(bptAmount);
     }
 
-    function depositUSDCAndWeth(uint256 usdcAmount, uint256 wethAmount, uint256 minBptOut, bytes memory usdcPermit)
-        external
-    {
+    function depositUSDCAndWeth(
+        uint256 usdcAmount,
+        uint256 wethAmount,
+        uint256 minBptOut,
+        bytes memory usdcPermit
+    ) external {
         Utils.permit(USDC, usdcPermit);
 
         USDC.transferFrom(msg.sender, address(this), usdcAmount);
@@ -112,10 +115,12 @@ contract seUSDC is ERC20Votes, TimeLockedERC20 {
         WETH.transfer(msg.sender, ethAmount);
     }
 
-    function _joinPool(uint256 usdcAmount, uint256 ethAmount, uint256 minBptOut, bool isWeth)
-        internal
-        returns (uint256 bptAmount)
-    {
+    function _joinPool(
+        uint256 usdcAmount,
+        uint256 ethAmount,
+        uint256 minBptOut,
+        bool isWeth
+    ) internal returns (uint256 bptAmount) {
         uint256[] memory amountsIn = new uint256[](2);
         amountsIn[0] = ethAmount;
         amountsIn[1] = usdcAmount;
@@ -145,7 +150,12 @@ contract seUSDC is ERC20Votes, TimeLockedERC20 {
             WETH.approve(address(BALANCER_VAULT), ethAmount);
             BALANCER_VAULT.joinPool(WETH20_USDC80_POOL_ID, address(this), address(this), joinRequest);
         } else {
-            BALANCER_VAULT.joinPool{value: ethAmount}(WETH20_USDC80_POOL_ID, address(this), address(this), joinRequest);
+            BALANCER_VAULT.joinPool{ value: ethAmount }(
+                WETH20_USDC80_POOL_ID,
+                address(this),
+                address(this),
+                joinRequest
+            );
         }
 
         bptAmount = BPT.balanceOf(address(this)) - bptBalanceBefore;
@@ -155,10 +165,12 @@ contract seUSDC is ERC20Votes, TimeLockedERC20 {
         }
     }
 
-    function _exitPool(uint256 bptAmount, uint256 minPspAmount, uint256 minEthAmount, bool isWeth)
-        internal
-        returns (uint256 ethAmount, uint256 usdcAmount)
-    {
+    function _exitPool(
+        uint256 bptAmount,
+        uint256 minPspAmount,
+        uint256 minEthAmount,
+        bool isWeth
+    ) internal returns (uint256 ethAmount, uint256 usdcAmount) {
         uint256[] memory minAmountsOut = new uint256[](2);
         minAmountsOut[0] = minEthAmount;
         minAmountsOut[1] = minPspAmount;
@@ -192,13 +204,13 @@ contract seUSDC is ERC20Votes, TimeLockedERC20 {
         }
     }
 
-  function _update(address from, address to, uint256 value) internal override (ERC20, ERC20Votes) {
-    super._update(from, to, value);
-  }
+    function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Votes) {
+        super._update(from, to, value);
+    }
 
-  function nonces(address owner) public view virtual override(ERC20Permit, Nonces) returns (uint256) {
-    return super.nonces(owner);
-  }
+    function nonces(address owner) public view virtual override(ERC20Permit, Nonces) returns (uint256) {
+        return super.nonces(owner);
+    }
 
-  receive() external payable {}
+    receive() external payable {}
 }

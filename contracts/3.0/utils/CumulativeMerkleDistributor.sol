@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import "solmate/src/utils/SafeTransferLib.sol";
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
-import "@openzeppelin/contracts/access/Ownable.sol";
-import "./Utils.sol";
+import { SafeTransferLib } from "solmate/src/utils/SafeTransferLib.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { MerkleProof } from "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
+import { Utils } from "./Utils.sol";
 
 interface IWrapped is IERC20 {
     function withdraw(uint256 amount) external;
@@ -100,11 +100,7 @@ contract CumulativeMerkleDistributor is Ownable {
     /// @param _account The address of the claimer.
     /// @param _claimable The overall claimable amount of token rewards.
     /// @param _proof The merkle proof that validates this claim.
-    function _claim(
-        address _account,
-        uint256 _claimable,
-        bytes32[] calldata _proof
-    ) private returns (uint256) {
+    function _claim(address _account, uint256 _claimable, bytes32[] calldata _proof) private returns (uint256) {
         bytes32 candidateRoot = MerkleProof.processProof(_proof, keccak256(abi.encodePacked(_account, _claimable)));
         if (candidateRoot != currRoot && candidateRoot != prevRoot) revert ProofInvalidOrExpired();
 
@@ -125,11 +121,7 @@ contract CumulativeMerkleDistributor is Ownable {
     /// @param _account The address of the claimer.
     /// @param _claimable The overall claimable amount of token rewards.
     /// @param _proof The merkle proof that validates this claim.
-    function claim(
-        address _account,
-        uint256 _claimable,
-        bytes32[] calldata _proof
-    ) external {
+    function claim(address _account, uint256 _claimable, bytes32[] calldata _proof) external {
         uint256 amount = _claim(_account, _claimable, _proof);
         TOKEN.safeTransfer(_account, amount);
 
@@ -140,11 +132,7 @@ contract CumulativeMerkleDistributor is Ownable {
     /// @param _account The address of the claimer.
     /// @param _claimable The overall claimable amount of token rewards in native token.
     /// @param _proof The merkle proof that validates this claim.
-    function claimNative(
-        address _account,
-        uint256 _claimable,
-        bytes32[] calldata _proof
-    ) external {
+    function claimNative(address _account, uint256 _claimable, bytes32[] calldata _proof) external {
         if (isWrappedNative != true) {
             revert NativeNotSupported();
         }

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "@openzeppelin/contracts/access/Ownable.sol";
-import "@openzeppelin/contracts/utils/Pausable.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
+import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 
-import "./interfaces/IVault.sol";
-import "./interfaces/ISeUSDC.sol";
+import { IVault } from "./interfaces/IVault.sol";
+import { ISeUSDC } from "./interfaces/ISeUSDC.sol";
 
 contract BridgeStaking is Ownable, Pausable {
     address public immutable SPOKE_POOL;
@@ -76,8 +76,10 @@ contract BridgeStaking is Ownable, Pausable {
         );
 
         // id, USDCAmount, WETHAmount, beneficiary
-        (, uint256 USDCAmount, uint256 WETHAmount, address beneficiary) =
-            abi.decode(updatedMessage, (int256, uint256, uint256, address));
+        (, uint256 USDCAmount, uint256 WETHAmount, address beneficiary) = abi.decode(
+            updatedMessage,
+            (int256, uint256, uint256, address)
+        );
 
         // 1. Check that receivedToken is either USDC or WETH
         if (receivedToken != USDC && receivedToken != WETH) {

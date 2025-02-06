@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import "@openzeppelin/contracts/access/Ownable.sol";
-import "./Utils.sol";
-import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
-import "@openzeppelin/contracts/utils/Pausable.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
+import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
+import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
+import { Utils } from "./Utils.sol";
 
 error TimelockOutOfRange(uint256 attemptedTimelockDuration);
 error CannotCancelWithdrawalRequest(int256 reqId);
@@ -185,11 +185,11 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
 
     // This is for use off chain, it finds any locked IDs in the specified range
     // If start is negative, starts looking that many entries back from the end
-    function findUnlockingIDs(address user, int256 start, uint16 countToCheck)
-        external
-        view
-        returns (int256[] memory ids)
-    {
+    function findUnlockingIDs(
+        address user,
+        int256 start,
+        uint16 countToCheck
+    ) external view returns (int256[] memory ids) {
         int256 nextID = userVsNextID[user];
 
         if (start >= nextID) return ids;

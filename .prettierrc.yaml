@@ -1,7 +1,7 @@
 arrowParens: avoid
 bracketSpacing: true
 endOfLine: auto
-printWidth: 120
+printWidth: 80
 singleQuote: false
 tabWidth: 2
 trailingComma: all
@@ -9,4 +9,7 @@ trailingComma: all
 overrides:
   - files: "*.sol"
     options:
-      tabWidth: 4
+      printWidth: 120
+      proseWrap: always
+      trailingComma: "all"
+      useTabs: false

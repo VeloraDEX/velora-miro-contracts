@@ -51,7 +51,7 @@ contract MiroMigrator is Ownable, Pausable {
         IERC20 weth,
         ISeUSDC seUSDC,
         IAcrossSpokePool spokePool,
-        BridgeConfig[] memory bridgeConfigs
+        BridgeConfig[] memory _bridgeConfigs
     ) Ownable(msg.sender) {
         USDC = usdc;
         WETH = weth;
@@ -59,8 +59,8 @@ contract MiroMigrator is Ownable, Pausable {
         SE_USDC = seUSDC;
         SPOKE_POOL = spokePool;
 
-        for (uint256 i = 0; i < bridgeConfigs.length; i++) {
-            bridgeConfigs[bridgeConfigs[i].destChainId] = bridgeConfigs[i];
+        for (uint256 i = 0; i < _bridgeConfigs.length; i++) {
+            bridgeConfigs[_bridgeConfigs[i].destChainId] = _bridgeConfigs[i];
         }
 
         // pre-approve

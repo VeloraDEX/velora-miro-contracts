@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+// Contracts
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 
-import { IVault } from "./interfaces/IVault.sol";
+// Interfaces
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { ISeUSDC } from "./interfaces/ISeUSDC.sol";
 
 contract BridgeStaking is Ownable, Pausable {
@@ -14,13 +15,13 @@ contract BridgeStaking is Ownable, Pausable {
     IERC20 public immutable USDC;
     IERC20 public immutable WETH;
 
-    ISeUSDC public immutable seUSDC;
+    ISeUSDC public immutable SE_USDC;
 
     struct Staking {
-        bool USDCReceived;
-        bool WETHReceived;
-        uint256 USDCAmount; // From the message
-        uint256 WETHAmount; // From the message
+        bool usdcReceived;
+        bool wethReceived;
+        uint256 usdcAmount; // From the message
+        uint256 wethAmount; // From the message
         address beneficiary; // From the message
     }
 
@@ -30,25 +31,25 @@ contract BridgeStaking is Ownable, Pausable {
      *         - One for USDC
      *         - One for WETH
      */
-    mapping(bytes32 => Staking) public stakingData;
+    mapping(bytes32 hash => Staking data) public stakingData;
 
     /**
      * @notice Total amount of tokens that have been received but not yet allocated
      */
-    mapping(IERC20 => uint256) public allocatedTokens;
+    mapping(IERC20 token => uint256 amount) public allocatedTokens;
 
     /**
-     * @param _SPOKE_POOL The address of Across spoke pool
-     * @param _USDC The address of token USDC
-     * @param _WETH The address of token WETH
+     * @param spokePool The address of Across spoke pool
+     * @param usdc The address of token USDC
+     * @param weth The address of token WETH
      */
-    constructor(address _SPOKE_POOL, IERC20 _USDC, IERC20 _WETH, ISeUSDC _seUSDC) Ownable(msg.sender) {
-        SPOKE_POOL = _SPOKE_POOL;
+    constructor(address spokePool, IERC20 usdc, IERC20 weth, ISeUSDC _seUSDC) Ownable(msg.sender) {
+        SPOKE_POOL = spokePool;
 
-        USDC = _USDC;
-        WETH = _WETH;
+        USDC = usdc;
+        WETH = weth;
 
-        seUSDC = _seUSDC;
+        SE_USDC = _seUSDC;
     }
 
     /**
@@ -76,7 +77,7 @@ contract BridgeStaking is Ownable, Pausable {
         );
 
         // id, USDCAmount, WETHAmount, beneficiary
-        (, uint256 USDCAmount, uint256 WETHAmount, address beneficiary) = abi.decode(
+        (, uint256 usdcAmount, uint256 wethAmount, address beneficiary) = abi.decode(
             updatedMessage,
             (int256, uint256, uint256, address)
         );
@@ -95,44 +96,44 @@ contract BridgeStaking is Ownable, Pausable {
         // If this record does NOT_EXIST yet => beneficiary == address(0)
         if (info.beneficiary == address(0)) {
             // Initialize it
-            info.USDCAmount = USDCAmount;
-            info.WETHAmount = WETHAmount;
+            info.usdcAmount = usdcAmount;
+            info.wethAmount = wethAmount;
             info.beneficiary = beneficiary;
         }
 
         // If both tokens are already received, we consider it "EXECUTED"
         // and do not process further. But let's double-check to avoid overwriting anything.
-        if (info.USDCReceived && info.WETHReceived) {
+        if (info.usdcReceived && info.wethReceived) {
             return false; // It's already "EXECUTED"
         }
 
         // 2. Check amounts based on whether it's USDC or WETH
         if (receivedToken == USDC) {
             // Must match the USDCAmount
-            if (receivedAmount != info.USDCAmount) {
+            if (receivedAmount != info.usdcAmount) {
                 return false;
             }
             allocatedTokens[USDC] += receivedAmount;
-            info.USDCReceived = true;
+            info.usdcReceived = true;
         } else {
             // Must match the WETHAmount
-            if (receivedAmount != info.WETHAmount) {
+            if (receivedAmount != info.wethAmount) {
                 return false;
             }
             allocatedTokens[WETH] += receivedAmount;
-            info.WETHReceived = true;
+            info.wethReceived = true;
         }
 
         // 3. If both tokens are now received, we can consider it as EXECUTED
-        if (info.USDCReceived && info.WETHReceived) {
-            allocatedTokens[USDC] -= info.USDCAmount;
-            allocatedTokens[WETH] -= info.WETHAmount;
+        if (info.usdcReceived && info.wethReceived) {
+            allocatedTokens[USDC] -= info.usdcAmount;
+            allocatedTokens[WETH] -= info.wethAmount;
 
-            USDC.approve(address(seUSDC), info.USDCAmount);
-            WETH.approve(address(seUSDC), info.WETHAmount);
+            USDC.approve(address(SE_USDC), info.usdcAmount);
+            WETH.approve(address(SE_USDC), info.wethAmount);
 
-            seUSDC.depositUSDCAndWeth(info.USDCAmount, info.WETHAmount, 2, "");
-            seUSDC.transfer(info.beneficiary, seUSDC.balanceOf(address(this)));
+            SE_USDC.depositUSDCAndWeth(info.usdcAmount, info.wethAmount, 2, "");
+            SE_USDC.transfer(info.beneficiary, SE_USDC.balanceOf(address(this)));
 
             return true; // EXECUTED
         }
@@ -155,21 +156,21 @@ contract BridgeStaking is Ownable, Pausable {
 
         require(info.beneficiary != address(0), "Staking data does not exist");
         require(msg.sender == info.beneficiary, "Caller is not the beneficiary");
-        require(!(info.USDCReceived && info.WETHReceived), "Already EXECUTED");
+        require(!(info.usdcReceived && info.wethReceived), "Already EXECUTED");
 
         // If USDC was received, transfer it out
-        if (info.USDCReceived) {
+        if (info.usdcReceived) {
             // Reset the flag so it won't be withdrawn again
-            info.USDCReceived = false;
-            allocatedTokens[USDC] -= info.USDCAmount;
-            IERC20(USDC).transfer(info.beneficiary, info.USDCAmount);
+            info.usdcReceived = false;
+            allocatedTokens[USDC] -= info.usdcAmount;
+            IERC20(USDC).transfer(info.beneficiary, info.usdcAmount);
         }
 
         // If WETH was received, transfer it out
-        if (info.WETHReceived) {
-            info.WETHReceived = false;
-            allocatedTokens[WETH] -= info.WETHAmount;
-            IERC20(WETH).transfer(info.beneficiary, info.WETHAmount);
+        if (info.wethReceived) {
+            info.wethReceived = false;
+            allocatedTokens[WETH] -= info.wethAmount;
+            IERC20(WETH).transfer(info.beneficiary, info.wethAmount);
         }
     }
 
@@ -185,20 +186,20 @@ contract BridgeStaking is Ownable, Pausable {
 
         // If there's no record, or if both tokens are received => skip
         require(info.beneficiary != address(0), "Transfer info does not exist");
-        require(!(info.USDCReceived && info.WETHReceived), "Already EXECUTED");
+        require(!(info.usdcReceived && info.wethReceived), "Already EXECUTED");
 
         // If USDC was received, transfer it to the beneficiary
-        if (info.USDCReceived) {
-            info.USDCReceived = false;
-            allocatedTokens[USDC] -= info.USDCAmount;
-            IERC20(USDC).transfer(info.beneficiary, info.USDCAmount);
+        if (info.usdcReceived) {
+            info.usdcReceived = false;
+            allocatedTokens[USDC] -= info.usdcAmount;
+            IERC20(USDC).transfer(info.beneficiary, info.usdcAmount);
         }
 
         // If WETH was received, transfer it to the beneficiary
-        if (info.WETHReceived) {
-            info.WETHReceived = false;
-            allocatedTokens[WETH] -= info.WETHAmount;
-            IERC20(WETH).transfer(info.beneficiary, info.WETHAmount);
+        if (info.wethReceived) {
+            info.wethReceived = false;
+            allocatedTokens[WETH] -= info.wethAmount;
+            IERC20(WETH).transfer(info.beneficiary, info.wethAmount);
         }
     }
 

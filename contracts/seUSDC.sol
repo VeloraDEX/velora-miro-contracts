@@ -8,12 +8,15 @@ import { ERC20Votes } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20
 import { TimeLockedERC20 } from "./utils/TimeLockedERC20.sol";
 import { Utils } from "./utils/Utils.sol";
 import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
+import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 
 import { IVault } from "./interfaces/IVault.sol";
 //import { ISeUSDC } from "./interfaces/ISeUSDC.sol"; // todo: use the interface
 
 // use IseUSDC interface
 contract SeUSDC is ERC20Votes, TimeLockedERC20 {
+    using SafeTransferLib for address;
+
     error InsufficientAssetsReceived();
 
     string private constant NAME = "Social Escrowed 20WETH-80USDC BPT";
@@ -83,7 +86,7 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
         (uint256 ethAmount, uint256 usdcAmount) = _exitPool(bptAmount, minPspAmount, minEthAmount, false);
 
         USDC.transfer(msg.sender, usdcAmount);
-        Utils.transferETH(payable(msg.sender), ethAmount);
+        msg.sender.safeTransferETH(ethAmount);
     }
 
     function withdrawUSDCAndWeth(int256 id, uint256 minPspAmount, uint256 minEthAmount) external {
@@ -103,7 +106,7 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
         (uint256 ethAmount, uint256 usdcAmount) = _exitPool(bptAmount, minPspAmount, minEthAmount, false);
 
         USDC.transfer(msg.sender, usdcAmount);
-        Utils.transferETH(payable(msg.sender), ethAmount);
+        msg.sender.safeTransferETH(ethAmount);
     }
 
     function withdrawUSDCAndWethMulti(int256[] calldata ids, uint256 minPspAmount, uint256 minEthAmount) external {

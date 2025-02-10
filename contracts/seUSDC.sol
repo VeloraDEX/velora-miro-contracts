@@ -32,14 +32,14 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
 
     constructor(
         IERC20 _asset,
-        uint256 _timeLockBlocks,
-        uint256 _minTimeLockBlocks,
-        uint256 _maxTimeLockBlocks,
+        uint256 _timeLockDuration,
+        uint256 _minTimeLockDuration,
+        uint256 _maxTimeLockDuration,
         IVault balancerVault,
         IERC20 usdc,
         IERC20 weth,
         bytes32 poolId
-    ) TimeLockedERC20(NAME, SYMBOL, _asset, _timeLockBlocks, _minTimeLockBlocks, _maxTimeLockBlocks) {
+    ) TimeLockedERC20(NAME, SYMBOL, _asset, _timeLockDuration, _minTimeLockDuration, _maxTimeLockDuration) {
         BALANCER_VAULT = balancerVault;
         USDC = usdc;
         WETH = weth;

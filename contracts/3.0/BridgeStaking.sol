@@ -65,12 +65,14 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         if (msg.sender != SPOKE_POOL) {
             revert NotAcrossSpokePool();
         }
+        _;
     }
 
     modifier onlyStakedToken(IERC20 token) {
         if (token != USDC && token != WETH) {
             revert InvalidStakedToken();
         }
+        _;
     }
 
     /**

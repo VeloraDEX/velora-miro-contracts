@@ -11,7 +11,7 @@ const MiroMigratorModule = buildModule('MiroMigratorModule', m => {
     weth,
     seUSDC,
     SPOKE_POOL,
-    [],
+    bridgeConfigs,
   ]);
 
   return { miroMigrator, seUSDC, usdc, weth };

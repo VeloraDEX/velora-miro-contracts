@@ -2,9 +2,12 @@
 pragma solidity 0.8.28;
 
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import { ERC20Votes } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
 import { TimeLockedERC20 } from "./utils/TimeLockedERC20.sol";
 import { Utils } from "./utils/Utils.sol";
+import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
 
 import { IVault } from "./interfaces/IVault.sol";
 import { ISeUSDC } from "./interfaces/ISeUSDC.sol";

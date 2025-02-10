@@ -5,7 +5,7 @@ import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-import { IAcross } from "./interfaces/IAcross.sol";
+import { IAcrossSpokePool } from "./interfaces/IAcrossSpokePool.sol";
 import { ISeUSDC } from "./interfaces/ISeUSDC.sol";
 
 import { Utils } from "./utils/Utils.sol";
@@ -18,7 +18,7 @@ contract MiroMigrator is Ownable, Pausable {
 
     ISeUSDC public immutable seUSDC;
 
-    IAcross public immutable spokePool;
+    IAcrossSpokePool public immutable spokePool;
 
     struct BridgeConfig {
         address USDC;
@@ -47,7 +47,7 @@ contract MiroMigrator is Ownable, Pausable {
         IERC20 _USDC,
         IERC20 _WETH,
         ISeUSDC _seUSDC,
-        IAcross _spokePool,
+        IAcrossSpokePool _spokePool,
         BridgeConfig[] memory _bridgeConfigs
     ) Ownable(msg.sender) {
         USDC = _USDC;

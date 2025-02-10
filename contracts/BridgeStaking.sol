@@ -54,11 +54,10 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
      */
     constructor(address spokePool, IERC20 usdc, IERC20 weth, ISeUSDC _seUSDC) Ownable(msg.sender) {
         SPOKE_POOL = spokePool;
-
+        SE_USDC = _seUSDC;
+        // todo: consider getting token addresses from SE_USDC contract
         USDC = usdc;
         WETH = weth;
-
-        SE_USDC = _seUSDC;
     }
 
     modifier onlySpokePool() {

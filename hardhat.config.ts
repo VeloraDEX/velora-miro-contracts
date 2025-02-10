@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { HardhatUserConfig } from 'hardhat/config';
 import '@nomicfoundation/hardhat-toolbox';
 
@@ -14,6 +15,13 @@ const config: HardhatUserConfig = {
         },
       },
     ],
+  },
+  networks: {
+    hardhat: {
+      forking: {
+        url: process.env.BASE_RPC!,
+      },
+    },
   },
 };
 

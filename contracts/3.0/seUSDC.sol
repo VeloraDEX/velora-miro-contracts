@@ -10,14 +10,14 @@ import { Utils } from "./utils/Utils.sol";
 import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
 
 import { IVault } from "./interfaces/IVault.sol";
-import { ISeUSDC } from "./interfaces/ISeUSDC.sol";
-
-error InsufficientAssetsReceived();
+//import { ISeUSDC } from "./interfaces/ISeUSDC.sol"; // todo: use the interface
 
 // use IseUSDC interface
 contract SeUSDC is ERC20Votes, TimeLockedERC20 {
-    string constant NAME = "Social Escrowed 20WETH-80USDC BPT";
-    string constant SYMBOL = "seUSDC";
+    error InsufficientAssetsReceived();
+
+    string private constant NAME = "Social Escrowed 20WETH-80USDC BPT";
+    string private constant SYMBOL = "seUSDC";
 
     IVault public immutable BALANCER_VAULT;
     IERC20 public immutable USDC;
@@ -25,10 +25,10 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
     IERC20 public immutable BPT;
     bytes32 public immutable WETH20_USDC80_POOL_ID;
 
-    bool public immutable isReversedBalancerPair;
+    bool public immutable IS_REVERSED_BALANCER_PAIR;
 
-    uint256 constant EXACT_BPT_IN_FOR_TOKENS_OUT = 1;
-    uint256 constant EXACT_TOKENS_IN_FOR_BPT_OUT = 1;
+    uint256 private constant EXACT_BPT_IN_FOR_TOKENS_OUT = 1;
+    uint256 private constant EXACT_TOKENS_IN_FOR_BPT_OUT = 1;
 
     constructor(
         IERC20 _asset,
@@ -45,7 +45,7 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
         WETH = weth;
         BPT = _asset;
         WETH20_USDC80_POOL_ID = poolId;
-        isReversedBalancerPair = address(weth) > address(usdc);
+        IS_REVERSED_BALANCER_PAIR = address(weth) > address(usdc);
     }
 
     function depositUSDCAndEth(uint256 usdcAmount, uint256 minBptOut, bytes memory usdcPermit) external payable {
@@ -132,7 +132,7 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
         assets[0] = isWeth ? address(WETH) : address(0);
         assets[1] = address(USDC);
 
-        if (isReversedBalancerPair) {
+        if (IS_REVERSED_BALANCER_PAIR) {
             (assets[0], assets[1]) = (assets[1], assets[0]);
             (amountsIn[0], amountsIn[1]) = (amountsIn[1], amountsIn[0]);
         }
@@ -182,7 +182,7 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
         assets[0] = isWeth ? address(WETH) : address(0);
         assets[1] = address(USDC);
 
-        if (isReversedBalancerPair) {
+        if (IS_REVERSED_BALANCER_PAIR) {
             (assets[0], assets[1]) = (assets[1], assets[0]);
             (minAmountsOut[0], minAmountsOut[1]) = (minAmountsOut[1], minAmountsOut[0]);
         }

@@ -8,8 +8,17 @@ import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 // Interfaces
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { ISeUSDC } from "./interfaces/ISeUSDC.sol";
+import { IAcrossMessageHandler } from "./interfaces/IAcrossMessageHandler.sol";
 
-contract BridgeStaking is Ownable, Pausable {
+contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
+    error NotAcrossSpokePool();
+    error InsufficientReceivedAmount();
+    error InsufficientUnallocatedBalance();
+    error InvalidStakedToken();
+    error UnauthorizedMsgSender();
+    error StakingAlreadyExecuted();
+    error StakingNotStarted();
+
     address public immutable SPOKE_POOL;
 
     IERC20 public immutable USDC;
@@ -52,6 +61,18 @@ contract BridgeStaking is Ownable, Pausable {
         SE_USDC = _seUSDC;
     }
 
+    modifier onlySpokePool() {
+        if (msg.sender != SPOKE_POOL) {
+            revert NotAcrossSpokePool();
+        }
+    }
+
+    modifier onlyStakedToken(IERC20 token) {
+        if (token != USDC && token != WETH) {
+            revert InvalidStakedToken();
+        }
+    }
+
     /**
      * @notice Called by another contract (or system) to handle cross-chain messages.
      *         The `updatedMessage` encodes (uint256 USDCAmount, uint256 WETHAmount, address beneficiary).
@@ -68,24 +89,17 @@ contract BridgeStaking is Ownable, Pausable {
         uint256 receivedAmount,
         address, // sender
         bytes calldata updatedMessage
-    ) external whenNotPaused returns (bool success) {
-        require(msg.sender == SPOKE_POOL, "Only the SPOKE_POOL can call this function");
-
-        require(
-            receivedToken.balanceOf(address(this)) >= allocatedTokens[receivedToken] + receivedAmount,
-            "Tokens are not received"
-        );
+    ) external whenNotPaused onlySpokePool onlyStakedToken(receivedToken) returns (bool success) {
+        // Make sure received token amount is sufficient
+        if (receivedToken.balanceOf(address(this)) < allocatedTokens[receivedToken] + receivedAmount) {
+            revert InsufficientReceivedAmount();
+        }
 
         // id, USDCAmount, WETHAmount, beneficiary
         (, uint256 usdcAmount, uint256 wethAmount, address beneficiary) = abi.decode(
             updatedMessage,
             (int256, uint256, uint256, address)
         );
-
-        // 1. Check that receivedToken is either USDC or WETH
-        if (receivedToken != USDC && receivedToken != WETH) {
-            return false;
-        }
 
         // Create a unique key for this updatedMessage
         bytes32 key = keccak256(updatedMessage);
@@ -154,9 +168,15 @@ contract BridgeStaking is Ownable, Pausable {
         bytes32 key = keccak256(updatedMessage);
         Staking storage info = stakingData[key];
 
-        require(info.beneficiary != address(0), "Staking data does not exist");
-        require(msg.sender == info.beneficiary, "Caller is not the beneficiary");
-        require(!(info.usdcReceived && info.wethReceived), "Already EXECUTED");
+        // Make sure funds belong to msg.sender
+        if (info.beneficiary != msg.sender) {
+            revert UnauthorizedMsgSender();
+        }
+
+        // Make sure staking has not been executed
+        if (info.usdcReceived && info.wethReceived) {
+            revert StakingAlreadyExecuted();
+        }
 
         // If USDC was received, transfer it out
         if (info.usdcReceived) {
@@ -164,10 +184,8 @@ contract BridgeStaking is Ownable, Pausable {
             info.usdcReceived = false;
             allocatedTokens[USDC] -= info.usdcAmount;
             IERC20(USDC).transfer(info.beneficiary, info.usdcAmount);
-        }
-
-        // If WETH was received, transfer it out
-        if (info.wethReceived) {
+        } else {
+            // If WETH was received, transfer it out
             info.wethReceived = false;
             allocatedTokens[WETH] -= info.wethAmount;
             IERC20(WETH).transfer(info.beneficiary, info.wethAmount);
@@ -184,9 +202,15 @@ contract BridgeStaking is Ownable, Pausable {
         bytes32 key = keccak256(updatedMessage);
         Staking storage info = stakingData[key];
 
-        // If there's no record, or if both tokens are received => skip
-        require(info.beneficiary != address(0), "Transfer info does not exist");
-        require(!(info.usdcReceived && info.wethReceived), "Already EXECUTED");
+        // Make sure there is staking data
+        if (info.beneficiary == address(0)) {
+            revert StakingNotStarted();
+        }
+
+        // Make sure staking has not been executed
+        if (info.usdcReceived && info.wethReceived) {
+            revert StakingAlreadyExecuted();
+        }
 
         // If USDC was received, transfer it to the beneficiary
         if (info.usdcReceived) {
@@ -210,22 +234,16 @@ contract BridgeStaking is Ownable, Pausable {
      * @param to The address to send the withdrawn tokens to.
      */
     function withdrawUnallocatedTokens(IERC20 token, address to) external onlyOwner returns (uint256) {
+        // Get unallocated token amount
         uint256 unallocatedAmount = token.balanceOf(address(this)) - allocatedTokens[token];
-
-        require(unallocatedAmount > 0, "No unallocated tokens");
-        require(to != address(0), "zero address");
-
+        // Revert if there's nothing to withdraw
+        if (unallocatedAmount <= 0) {
+            revert InsufficientUnallocatedBalance();
+        }
+        // Withdraw
         IERC20(token).transfer(to, unallocatedAmount);
+        // Return withdrawn amount
         return unallocatedAmount;
-    }
-
-    /**
-     * @dev temporary only for tests
-     */
-    function withdrawTokens(IERC20 token, address to) external onlyOwner {
-        require(to != address(0), "zero address");
-
-        IERC20(token).transfer(to, token.balanceOf(address(this)));
     }
 
     /**

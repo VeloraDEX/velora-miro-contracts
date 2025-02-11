@@ -10,10 +10,10 @@ const seUSDCModule = buildModule('seUSDCModule', m => {
   const wethAddress = m.getParameter('WETH');
   const poolId = m.getParameter('USDC_WETH_POOL_ID');
 
-  const usdc = m.contractAt('ERC20', usdcAddress, {
+  const usdc = m.contractAt('IERC20', usdcAddress, {
     id: 'USDC',
   });
-  const weth = m.contractAt('ERC20', wethAddress, {
+  const weth = m.contractAt('WETH', wethAddress, {
     id: 'WETH',
   });
 

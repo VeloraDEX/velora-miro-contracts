@@ -10,7 +10,7 @@ import { IVault } from "./interfaces/IVault.sol";
 import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import { ERC20Votes } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
-import { TimeLockedERC20 } from "./utils/TimeLockedERC20.sol";
+import { TimeLockedERC20 } from "./token/TimeLockedERC20.sol";
 import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
 
 // Libraries

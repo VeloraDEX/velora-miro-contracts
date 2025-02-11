@@ -19,8 +19,13 @@ const config: HardhatUserConfig = {
   networks: {
     hardhat: {
       forking: {
-        url: process.env.BASE_RPC!,
+        url: process.env.MAINNET_RPC!,
       },
+    },
+    tenderly: {
+      url: process.env.TENDERLY_RPC!,
+      gasPrice: 0,
+      gas: 0,
     },
   },
 };

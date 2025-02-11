@@ -14,6 +14,9 @@ import {
 
 describe('seUSDC', function () {
   const holder = '0xBaeD383EDE0e5d9d72430661f3285DAa77E9439F';
+  const usdcToDeposit = 100n * 10n ** 6n;
+  const oneEth = ethers.parseEther('1');
+
   // We define a fixture to reuse the same setup in every test.
   // We use loadFixture to run this setup once, snapshot that state,
   // and reset Hardhat Network to that snapshot in every test.
@@ -70,9 +73,6 @@ describe('seUSDC', function () {
   });
 
   describe('Deposit', function () {
-    const usdcToDeposit = 100n * 10n ** 6n;
-    const oneEth = ethers.parseEther('1');
-
     it('USDC + ETH', async function () {
       const { seUSDC, staker, usdc } = await loadFixture(deploySeUSDCFixture);
 
@@ -115,6 +115,75 @@ describe('seUSDC', function () {
 
       expect(usdcBalanceBefore - usdcToDeposit).to.equal(usdcBalanceAfter);
       expect(seUSDCBalanceBefore).to.be.lt(seUSDCBalanceAfter);
+    });
+  });
+
+  describe('Withdraw', function () {
+    const deployAndDepositFixture = async () => {
+      const { seUSDC, usdc, weth, staker } =
+        await loadFixture(deploySeUSDCFixture);
+
+      // Approve and deposit
+      await usdc
+        .connect(staker)
+        .approve(await seUSDC.getAddress(), usdcToDeposit);
+      await seUSDC.connect(staker).depositUSDCAndEth(usdcToDeposit, 1, '0x');
+
+      const depositedAmount = await seUSDC.balanceOf(staker.address);
+
+      return { seUSDC, usdc, weth, staker, depositedAmount };
+    };
+
+    it.only('seUSDC -> USDC + WETH', async () => {
+      const { seUSDC, staker, usdc, weth, depositedAmount } =
+        await deployAndDepositFixture();
+
+      const wethBalanceBefore = await weth.balanceOf(staker);
+      const usdcBalanceBefore = await usdc.balanceOf(staker);
+
+      await seUSDC.connect(staker).requestWithdraw(depositedAmount);
+
+      await seUSDC.connect(staker).withdrawUSDCAndWeth(0, 1, 1);
+
+      const wethBalanceAfter = await weth.balanceOf(staker);
+      const usdcBalanceAfter = await usdc.balanceOf(staker);
+
+      expect(wethBalanceAfter).to.be.gt(wethBalanceBefore);
+      expect(usdcBalanceAfter).to.be.gt(usdcBalanceBefore);
+    });
+
+    it('seUSDC -> USDC + ETH', async () => {
+      const { seUSDC, staker, usdc, depositedAmount } =
+        await deployAndDepositFixture();
+
+      const ethBalanceBefore = await ethers.provider.getBalance(staker);
+      const usdcBalanceBefore = await usdc.balanceOf(staker);
+
+      await seUSDC.connect(staker).requestWithdraw(depositedAmount);
+
+      await seUSDC.connect(staker).withdrawUSDCAndEth(0, 1, 1);
+
+      const ethBalanceAfter = await ethers.provider.getBalance(staker);
+      const usdcBalanceAfter = await usdc.balanceOf(staker);
+
+      expect(ethBalanceAfter).to.be.gt(ethBalanceBefore);
+      expect(usdcBalanceAfter).to.be.gt(usdcBalanceBefore);
+    });
+
+    it('seUSDC -> BPT', async () => {
+      const { seUSDC, staker, usdc, depositedAmount } =
+        await deployAndDepositFixture();
+
+      await seUSDC.connect(staker).requestWithdraw(depositedAmount);
+
+      await seUSDC.connect(staker).withdraw(0);
+
+      const bpt = ERC20__factory.connect(
+        parameters.$global.USDC_WETH_BPT,
+        ethers.provider,
+      );
+
+      expect(depositedAmount).to.equal(await bpt.balanceOf(staker));
     });
   });
 });

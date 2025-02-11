@@ -6,7 +6,7 @@ import { ITimeLockedERC20 } from "../interfaces/ITimeLockedERC20.sol";
 
 // Contracts
 import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
+import { AccessControl } from "@openzeppelin/contracts/access/AccessControl.sol";
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 
@@ -14,7 +14,7 @@ import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "../libraries/ERC20UtilsLib.sol";
 
-contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, Ownable, Pausable {
+contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, AccessControl, Pausable {
     /*//////////////////////////////////////////////////////////////
                              LIBRARIES
     //////////////////////////////////////////////////////////////*/
@@ -25,6 +25,8 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, Ownable, Pausable {
     /*//////////////////////////////////////////////////////////////
                            VARIABLES
     //////////////////////////////////////////////////////////////*/
+
+    bytes32 public constant MIGRATOR_ROLE = keccak256("MIGRATOR_ROLE");
 
     address public immutable asset;
 
@@ -50,7 +52,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, Ownable, Pausable {
         uint256 _timeLockDuration,
         uint256 _minTimeLockDuration,
         uint256 _maxTimeLockDuration
-    ) Ownable(msg.sender) ERC20Permit(name) ERC20(name, symbol) {
+    ) ERC20Permit(name) ERC20(name, symbol) {
         if (_timeLockDuration < _minTimeLockDuration || _timeLockDuration > _maxTimeLockDuration) {
             revert TimelockOutOfRange(_timeLockDuration);
         }
@@ -116,15 +118,15 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, Ownable, Pausable {
         }
     }
 
-    function pause() external onlyOwner {
+    function pause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _pause();
     }
 
-    function unpause() external onlyOwner {
+    function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _unpause();
     }
 
-    function changeTimeLock(uint256 newTimeLockDuration) external onlyOwner {
+    function changeTimeLock(uint256 newTimeLockDuration) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (newTimeLockDuration < minTimeLockDuration || newTimeLockDuration > maxTimeLockDuration) {
             revert TimelockOutOfRange(newTimeLockDuration);
         }
@@ -172,7 +174,8 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, Ownable, Pausable {
 
     /*//////////////////////////////////////////////////////////////
                            INTERNAL
-//////////////////////////////////////////////////////////////*/
+    //////////////////////////////////////////////////////////////*/
+
     function _deposit(uint256 _assetAmount) internal whenNotPaused {
         _mint(msg.sender, _assetAmount);
 
@@ -190,8 +193,11 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, Ownable, Pausable {
             revert CannotWithdraw(id);
         }
 
-        if (request.releaseTime > block.timestamp) {
-            revert CannotWithdrawYet(id);
+        // Skip time lock check if sender is has `MIGRATOR` role
+        if (!hasRole(MIGRATOR_ROLE, msg.sender)) {
+            if (request.releaseTime > block.timestamp) {
+                revert CannotWithdrawYet(id);
+            }
         }
 
         request.status = WITHDRAW_STATUS.RELEASED;

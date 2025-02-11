@@ -18,7 +18,7 @@ import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
 
-contract seXYZ is ERC20Votes, TimeLockedERC20 {
+contract SeXYZ is ERC20Votes, TimeLockedERC20 {
     /*//////////////////////////////////////////////////////////////
                        LIBRARIES
     //////////////////////////////////////////////////////////////*/

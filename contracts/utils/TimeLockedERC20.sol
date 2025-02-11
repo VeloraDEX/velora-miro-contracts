@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
+// Interfaces
+import { ITimeLockedERC20 } from "../interfaces/ITimeLockedERC20.sol";
+
 // Contracts
 import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
@@ -11,13 +14,7 @@ import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "../libraries/ERC20UtilsLib.sol";
 
-error TimelockOutOfRange(uint256 attemptedTimelockDuration);
-error CannotCancelWithdrawalRequest(int256 reqId);
-error CannotWithdraw(int256 reqId);
-error CannotWithdrawYet(int256 reqId);
-error InvalidWithdrawalRequestId(int256 reqId);
-
-contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
+contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, Ownable, Pausable {
     /*//////////////////////////////////////////////////////////////
                              LIBRARIES
     //////////////////////////////////////////////////////////////*/
@@ -25,12 +22,9 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
     using SafeTransferLib for address;
     using ERC20UtilsLib for address;
 
-    enum WITHDRAW_STATUS {
-        UNUSED,
-        UNLOCKING,
-        RELEASED,
-        CANCELLED
-    }
+    /*//////////////////////////////////////////////////////////////
+                           VARIABLES
+    //////////////////////////////////////////////////////////////*/
 
     address public immutable asset;
 
@@ -41,25 +35,13 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
 
     uint256 public unlockingAssets;
 
-    struct WithdrawalRequest {
-        uint256 amount;
-        uint256 releaseTime;
-        WITHDRAW_STATUS status;
-    }
-
     mapping(address => mapping(int256 => WithdrawalRequest)) public userVsWithdrawals;
 
     mapping(address => int256) public userVsNextID;
 
-    event TimeLockChanged(uint256 oldTimeLock, uint256 newTimeLock);
-
-    event RequestedUnlocking(int256 indexed id, address indexed user, uint256 amount);
-
-    event Withdraw(int256 indexed id, address indexed user, uint256 amount);
-
-    event Deposited(address indexed user, uint256 amount);
-
-    event CancelledWithdrawalRequest(int256 indexed id, address indexed user, uint256 amount);
+    /*//////////////////////////////////////////////////////////////
+                          CONSTRUCTOR
+    //////////////////////////////////////////////////////////////*/
 
     constructor(
         string memory name,
@@ -79,27 +61,22 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
         maxTimeLockDuration = _maxTimeLockDuration;
     }
 
-    function pause() external onlyOwner {
-        _pause();
-    }
+    /*//////////////////////////////////////////////////////////////
+                             EXTERNAL
+    //////////////////////////////////////////////////////////////*/
 
-    function unpause() external onlyOwner {
-        _unpause();
-    }
+    function deposit(uint256 _assetAmount) external {
+        asset.safeTransferFrom(msg.sender, address(this), _assetAmount);
 
-    function changeTimeLock(uint256 newTimeLockDuration) external onlyOwner {
-        if (newTimeLockDuration < minTimeLockDuration || newTimeLockDuration > maxTimeLockDuration) {
-            revert TimelockOutOfRange(newTimeLockDuration);
-        }
-
-        emit TimeLockChanged(timeLockDuration, newTimeLockDuration);
-
-        timeLockDuration = newTimeLockDuration;
+        _deposit(_assetAmount);
     }
 
     function depositWithPermit(uint256 _assetAmount, bytes calldata permit) external {
         asset.permit(permit);
-        deposit(_assetAmount);
+
+        asset.safeTransferFrom(msg.sender, address(this), _assetAmount);
+
+        _deposit(_assetAmount);
     }
 
     function requestWithdraw(uint256 _unlockingAmount) external {
@@ -118,80 +95,43 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
         emit RequestedUnlocking(id, msg.sender, _unlockingAmount);
     }
 
+    function withdraw(int256 id) public {
+        uint256 _assetAmount = _withdraw(id);
+        asset.safeTransfer(msg.sender, _assetAmount);
+    }
+
     function withdrawMultiple(int256[] calldata ids) external {
         for (uint256 i = 0; i < ids.length; i++) {
             withdraw(ids[i]);
         }
     }
 
+    function cancelWithdrawalRequest(int256 id) external whenNotPaused {
+        _cancelWithdrawalRequest(id);
+    }
+
     function cancelMultipleWithdrawalRequests(int256[] calldata ids) external {
         for (uint256 i = 0; i < ids.length; i++) {
-            cancelWithdrawalRequest(ids[i]);
+            _cancelWithdrawalRequest(ids[i]);
         }
     }
 
-    function deposit(uint256 _assetAmount) public {
-        asset.safeTransferFrom(msg.sender, address(this), _assetAmount);
-
-        _deposit(_assetAmount);
+    function pause() external onlyOwner {
+        _pause();
     }
 
-    function _deposit(uint256 _assetAmount) internal whenNotPaused {
-        _mint(msg.sender, _assetAmount);
-
-        emit Deposited(msg.sender, _assetAmount);
+    function unpause() external onlyOwner {
+        _unpause();
     }
 
-    function withdraw(int256 id) public {
-        uint256 _assetAmount = _withdraw(id);
-        asset.safeTransfer(msg.sender, _assetAmount);
-    }
-
-    function _withdraw(int256 id) internal returns (uint256) {
-        if (id < 0) {
-            revert InvalidWithdrawalRequestId(id);
+    function changeTimeLock(uint256 newTimeLockDuration) external onlyOwner {
+        if (newTimeLockDuration < minTimeLockDuration || newTimeLockDuration > maxTimeLockDuration) {
+            revert TimelockOutOfRange(newTimeLockDuration);
         }
 
-        WithdrawalRequest storage request = userVsWithdrawals[msg.sender][id];
+        emit TimeLockChanged(timeLockDuration, newTimeLockDuration);
 
-        if (request.status != WITHDRAW_STATUS.UNLOCKING) {
-            revert CannotWithdraw(id);
-        }
-
-        if (request.releaseTime > block.timestamp) {
-            revert CannotWithdrawYet(id);
-        }
-
-        request.status = WITHDRAW_STATUS.RELEASED;
-
-        uint256 _assetAmount = request.amount;
-
-        unlockingAssets -= _assetAmount;
-
-        emit Withdraw(id, msg.sender, _assetAmount);
-
-        return _assetAmount;
-    }
-
-    function cancelWithdrawalRequest(int256 id) public whenNotPaused {
-        if (id < 0) {
-            revert InvalidWithdrawalRequestId(id);
-        }
-
-        WithdrawalRequest storage request = userVsWithdrawals[msg.sender][id];
-        if (request.status != WITHDRAW_STATUS.UNLOCKING) {
-            revert CannotCancelWithdrawalRequest(id);
-        }
-
-        request.status = WITHDRAW_STATUS.CANCELLED;
-
-        uint256 _assetAmount = request.amount;
-
-        _mint(msg.sender, _assetAmount);
-
-        unlockingAssets -= _assetAmount;
-
-        emit CancelledWithdrawalRequest(id, msg.sender, _assetAmount);
+        timeLockDuration = newTimeLockDuration;
     }
 
     // This is for use off chain, it finds any locked IDs in the specified range
@@ -228,5 +168,61 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
         assembly {
             mstore(ids, length)
         }
+    }
+
+    /*//////////////////////////////////////////////////////////////
+                           INTERNAL
+//////////////////////////////////////////////////////////////*/
+    function _deposit(uint256 _assetAmount) internal whenNotPaused {
+        _mint(msg.sender, _assetAmount);
+
+        emit Deposited(msg.sender, _assetAmount);
+    }
+
+    function _withdraw(int256 id) internal returns (uint256) {
+        if (id < 0) {
+            revert InvalidWithdrawalRequestId(id);
+        }
+
+        WithdrawalRequest storage request = userVsWithdrawals[msg.sender][id];
+
+        if (request.status != WITHDRAW_STATUS.UNLOCKING) {
+            revert CannotWithdraw(id);
+        }
+
+        if (request.releaseTime > block.timestamp) {
+            revert CannotWithdrawYet(id);
+        }
+
+        request.status = WITHDRAW_STATUS.RELEASED;
+
+        uint256 _assetAmount = request.amount;
+
+        unlockingAssets -= _assetAmount;
+
+        emit Withdraw(id, msg.sender, _assetAmount);
+
+        return _assetAmount;
+    }
+
+    function _cancelWithdrawalRequest(int256 id) internal {
+        if (id < 0) {
+            revert InvalidWithdrawalRequestId(id);
+        }
+
+        WithdrawalRequest storage request = userVsWithdrawals[msg.sender][id];
+        if (request.status != WITHDRAW_STATUS.UNLOCKING) {
+            revert CannotCancelWithdrawalRequest(id);
+        }
+
+        request.status = WITHDRAW_STATUS.CANCELLED;
+
+        uint256 _assetAmount = request.amount;
+
+        _mint(msg.sender, _assetAmount);
+
+        unlockingAssets -= _assetAmount;
+
+        emit CancelledWithdrawalRequest(id, msg.sender, _assetAmount);
     }
 }

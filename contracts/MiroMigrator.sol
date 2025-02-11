@@ -127,7 +127,9 @@ contract MiroMigrator is Ownable, Pausable {
         PSP.safeTransferFrom(msg.sender, BURN_ADDR, pspAmount);
 
         if (msg.value > 0) {
-            require(msg.value == wethAmount, "Invalid wethAmount");
+            if (msg.value != wethAmount) {
+              revert InsufficientMsgValue();
+            }
             ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(pspAmount, minBptOut, "");
         } else {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);

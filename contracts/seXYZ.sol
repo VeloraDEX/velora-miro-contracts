@@ -2,21 +2,21 @@
 pragma solidity 0.8.28;
 
 // Interfaces
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {IVault} from "./interfaces/IVault.sol";
-import {IWeightedPool} from "./interfaces/IWeightedPool.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { IVault } from "./interfaces/IVault.sol";
+import { IWeightedPool } from "./interfaces/IWeightedPool.sol";
 //import { ISeXYZ.sol } from "./interfaces/ISeXYZ.sol.sol"; // todo: use the interface
 
 // Contracts
-import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import {ERC20Permit} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
-import {ERC20Votes} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
-import {TimeLockedERC20} from "./token/TimeLockedERC20.sol";
-import {Nonces} from "@openzeppelin/contracts/utils/Nonces.sol";
+import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
+import { ERC20Votes } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
+import { TimeLockedERC20 } from "./token/TimeLockedERC20.sol";
+import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
 
 // Libraries
-import {SafeTransferLib} from "solady/src/utils/SafeTransferLib.sol";
-import {ERC20UtilsLib} from "./libraries/ERC20UtilsLib.sol";
+import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
+import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
 
 contract SeXYZ is ERC20Votes, TimeLockedERC20 {
     /*//////////////////////////////////////////////////////////////
@@ -69,9 +69,12 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         _deposit(bptAmount);
     }
 
-    function depositXYZAndWeth(uint256 xyzAmount, uint256 wethAmount, uint256 minBptOut, bytes calldata xyzPermit)
-        external
-    {
+    function depositXYZAndWeth(
+        uint256 xyzAmount,
+        uint256 wethAmount,
+        uint256 minBptOut,
+        bytes calldata xyzPermit
+    ) external {
         XYZ.permit(xyzPermit);
 
         XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
@@ -126,10 +129,12 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         WETH.safeTransfer(msg.sender, ethAmount);
     }
 
-    function _joinPool(uint256 xyzAmount, uint256 ethAmount, uint256 minBptOut, bool isWeth)
-        internal
-        returns (uint256 bptAmount)
-    {
+    function _joinPool(
+        uint256 xyzAmount,
+        uint256 ethAmount,
+        uint256 minBptOut,
+        bool isWeth
+    ) internal returns (uint256 bptAmount) {
         uint256[] memory amountsIn = new uint256[](2);
         amountsIn[0] = ethAmount;
         amountsIn[1] = xyzAmount;
@@ -159,7 +164,12 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
             WETH.safeApprove(address(BALANCER_VAULT), ethAmount);
             BALANCER_VAULT.joinPool(WETH20_XYZ80_POOL_ID, address(this), address(this), joinRequest);
         } else {
-            BALANCER_VAULT.joinPool{value: ethAmount}(WETH20_XYZ80_POOL_ID, address(this), address(this), joinRequest);
+            BALANCER_VAULT.joinPool{ value: ethAmount }(
+                WETH20_XYZ80_POOL_ID,
+                address(this),
+                address(this),
+                joinRequest
+            );
         }
 
         bptAmount = BPT.getBalance() - bptBalanceBefore;
@@ -169,10 +179,12 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         }
     }
 
-    function _exitPool(uint256 bptAmount, uint256 minPspAmount, uint256 minEthAmount, bool isWeth)
-        internal
-        returns (uint256 ethAmount, uint256 xyzAmount)
-    {
+    function _exitPool(
+        uint256 bptAmount,
+        uint256 minPspAmount,
+        uint256 minEthAmount,
+        bool isWeth
+    ) internal returns (uint256 ethAmount, uint256 xyzAmount) {
         uint256[] memory minAmountsOut = new uint256[](2);
         minAmountsOut[0] = minEthAmount;
         minAmountsOut[1] = minPspAmount;

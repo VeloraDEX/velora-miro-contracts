@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 interface ISeXYZ is IERC20 {
     function depositXYZAndEth(uint256 xyzAmount, uint256 minBptOut, bytes memory xyzPermit) external payable;
 
-    function depositXYZAndWeth(uint256 xyzAmount, uint256 wethAmount, uint256 minBptOut, bytes memory usdcPermit)
-        external;
+    function depositXYZAndWeth(
+        uint256 xyzAmount,
+        uint256 wethAmount,
+        uint256 minBptOut,
+        bytes memory usdcPermit
+    ) external;
 
     function requestWithdraw(uint256 amount) external;
 

@@ -2,6 +2,16 @@
 
 This repository contains Miro's staking related smart contracts
 
+## Contracts
+
+### TimeLockedERC20
+
+### seUSDC (Placeholder Name)
+
+### MiroMigrator
+
+### BridgeStaking
+
 ## Setup
 
 ### Install

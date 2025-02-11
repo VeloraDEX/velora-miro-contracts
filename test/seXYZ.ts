@@ -256,5 +256,37 @@ describe.only('seXYZ', function () {
 
       expect(depositedAmount).to.equal(receivedAmount);
     });
+
+    it('reverts if time locked', async () => {
+      const { seXYZ, staker, depositedAmount, bpt } =
+        await deployAndDepositFixture();
+
+      await seXYZ.connect(staker).requestWithdraw(depositedAmount);
+
+      await expect(
+        seXYZ.connect(staker).withdraw(0),
+      ).to.revertedWithCustomError(seXYZ, 'CannotWithdrawYet');
+    });
+
+    it('bypasses time lock for `MIGRATOR` role', async () => {
+      const [deployer] = await ethers.getSigners();
+      const { seXYZ, staker, depositedAmount, bpt } =
+        await deployAndDepositFixture();
+
+      const balanceBefore = await bpt.balanceOf(staker);
+
+      await seXYZ.connect(staker).requestWithdraw(depositedAmount);
+
+      await seXYZ
+        .connect(deployer)
+        .grantRole(await seXYZ.MIGRATOR_ROLE.staticCall(), staker.address);
+
+      await seXYZ.connect(staker).withdraw(0);
+
+      const balanceAfter = await bpt.balanceOf(staker);
+      const receivedAmount = balanceAfter - balanceBefore;
+
+      expect(depositedAmount).to.equal(receivedAmount);
+    });
   });
 });

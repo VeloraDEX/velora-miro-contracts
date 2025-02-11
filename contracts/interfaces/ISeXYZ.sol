@@ -3,11 +3,11 @@ pragma solidity 0.8.28;
 
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-interface ISeUSDC is IERC20 {
-    function depositUSDCAndEth(uint256 usdcAmount, uint256 minBptOut, bytes memory usdcPermit) external payable;
+interface ISeXYZ is IERC20 {
+    function depositXYZAndEth(uint256 xyzAmount, uint256 minBptOut, bytes memory xyzPermit) external payable;
 
-    function depositUSDCAndWeth(
-        uint256 usdcAmount,
+    function depositXYZAndWeth(
+        uint256 xyzAmount,
         uint256 wethAmount,
         uint256 minBptOut,
         bytes memory usdcPermit
@@ -15,7 +15,7 @@ interface ISeUSDC is IERC20 {
 
     function requestWithdraw(uint256 amount) external;
 
-    function withdrawUSDCAndWeth(int256 id, uint256 minPspAmount, uint256 minEthAmount) external;
+    function withdrawXYZAndWeth(int256 id, uint256 minXyzAmount, uint256 minEthAmount) external;
 
     function userVsNextID(address owner) external returns (int256);
 }

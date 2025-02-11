@@ -3,7 +3,7 @@ pragma solidity 0.8.28;
 
 // Interfaces
 import { IAcrossSpokePool } from "./interfaces/IAcrossSpokePool.sol";
-import { ISeUSDC } from "./interfaces/ISeUSDC.sol";
+import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
 
 // Contracts
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
@@ -25,17 +25,17 @@ contract MiroMigrator is Ownable, Pausable {
     error InsufficientMsgValue();
     error InvalidDestinationChainId();
 
-    address public immutable USDC;
+    address public immutable XYZ;
     address public immutable WETH;
 
     address private constant BURN_ADDR = 0x000000000000000000000000000000000000dEaD;
 
-    address public immutable SE_USDC;
+    address public immutable SE_XYZ;
 
     IAcrossSpokePool public immutable SPOKE_POOL;
 
     struct BridgeConfig {
-        address usdc;
+        address xyz;
         address weth;
         address bridgeStaking;
         uint256 destChainId;
@@ -58,16 +58,16 @@ contract MiroMigrator is Ownable, Pausable {
     mapping(uint256 chainId => BridgeConfig config) public bridgeConfigs;
 
     constructor(
-        address usdc,
+        address xyz,
         address weth,
-        address seUSDC,
+        address seXYZ,
         IAcrossSpokePool spokePool,
         BridgeConfig[] memory _bridgeConfigs
     ) Ownable(msg.sender) {
-        USDC = usdc;
+        XYZ = xyz;
         WETH = weth;
 
-        SE_USDC = seUSDC;
+        SE_XYZ = seXYZ;
         SPOKE_POOL = spokePool;
 
         for (uint256 i = 0; i < _bridgeConfigs.length; i++) {
@@ -75,8 +75,8 @@ contract MiroMigrator is Ownable, Pausable {
         }
 
         // pre-approve
-        USDC.safeApprove(address(SE_USDC), type(uint256).max);
-        WETH.safeApprove(address(SE_USDC), type(uint256).max);
+        XYZ.safeApprove(address(SE_XYZ), type(uint256).max);
+        WETH.safeApprove(address(SE_XYZ), type(uint256).max);
     }
 
     function setBridgeConfigs(BridgeConfig[] calldata _bridgeConfigs) external onlyOwner {
@@ -86,75 +86,59 @@ contract MiroMigrator is Ownable, Pausable {
     }
 
     // Used as a safeguard in case an issue is found on the contract
-    function reClaimUSDC(address to) external onlyOwner {
-        USDC.safeTransfer(to, USDC.getBalance());
+    function reClaimXYZ(address to) external onlyOwner {
+        XYZ.safeTransfer(to, XYZ.getBalance());
     }
 
-    function migrateUSDCtoSeUSDC(
-        uint256 usdcAmount,
+    function migrateXYZtoSeXYZ(
+        uint256 xyzAmount,
         uint256 wethAmount,
         uint256 minBptOut,
         bytes calldata permitData
     ) external payable whenNotPaused {
-        USDC.permit(permitData);
+        XYZ.permit(permitData);
 
         // in original implementation, PSP should be burned
-        // USDC.transferFrom(msg.sender, BURN_ADDR, usdcAmount);
-        USDC.safeTransferFrom(msg.sender, address(this), usdcAmount);
+        // XYZ.transferFrom(msg.sender, BURN_ADDR, xyzAmount);
+        XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
 
         if (msg.value > 0) {
             if (msg.value != wethAmount) {
                 revert InsufficientMsgValue();
             }
-            ISeUSDC(SE_USDC).depositUSDCAndEth{ value: msg.value }(usdcAmount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(xyzAmount, minBptOut, "");
         } else {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
-            ISeUSDC(SE_USDC).depositUSDCAndWeth(usdcAmount, wethAmount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndWeth(xyzAmount, wethAmount, minBptOut, "");
         }
 
-        SE_USDC.safeTransfer(msg.sender, SE_USDC.getBalance());
+        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
-    function unstakeSeUSDC(uint256 seUSDCAmount) internal returns (int256, uint256, uint256) {
-        SE_USDC.safeTransferFrom(msg.sender, address(this), seUSDCAmount);
+    function unstakeSeXYZ(uint256 seXYZAmount) internal returns (int256, uint256, uint256) {
+        SE_XYZ.safeTransferFrom(msg.sender, address(this), seXYZAmount);
 
         // the following withdraw request will have this id
-        int256 withdrawRequestId = ISeUSDC(SE_USDC).userVsNextID(address(this));
+        int256 withdrawRequestId = ISeXYZ(SE_XYZ).userVsNextID(address(this));
 
-        //Unstake seUSDC
-        ISeUSDC(SE_USDC).requestWithdraw(seUSDCAmount);
+        //Unstake seXYZ
+        ISeXYZ(SE_XYZ).requestWithdraw(seXYZAmount);
 
-        //withdraw seUSDC -> USDC + WETH
-        ISeUSDC(SE_USDC).withdrawUSDCAndWeth(withdrawRequestId, 0, 0);
+        //withdraw seXYZ -> XYZ + WETH
+        ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
 
         // just withdrawn
         uint256 wethAmount = WETH.balanceOf(address(this));
-        uint256 usdcAmount = USDC.balanceOf(address(this));
+        uint256 xyzAmount = XYZ.balanceOf(address(this));
 
-        return (withdrawRequestId, usdcAmount, wethAmount);
+        return (withdrawRequestId, xyzAmount, wethAmount);
     }
 
-    // only for tests
-    function migrateSeUSDC(uint256 seUSDCAmount, uint256 minBptOut, bytes calldata permitData) external whenNotPaused {
-        SE_USDC.permit(permitData);
-
-        (, uint256 usdcAmount, uint256 wethAmount) = unstakeSeUSDC(seUSDCAmount);
-
-        // in original implementation, PSP should be burned
-        // USDC.transfer(BURN_ADDR, usdcAmount);
-
-        //deposit USDC + WETH -> seUSDC
-        ISeUSDC(SE_USDC).depositUSDCAndWeth(usdcAmount, wethAmount, minBptOut, "");
-
-        //transfer seUSDC to msg.sender
-        SE_USDC.safeTransfer(msg.sender, SE_USDC.balanceOf(address(this)));
-    }
-
-    function migrateSeUSDCAndBridge(
-        uint256 seUSDCAmount,
+    function migrateSeXYZAndBridge(
+        uint256 seXYZAmount,
         uint256 destChainId,
         address beneficiary,
-        BridgeData calldata usdcBridgeData,
+        BridgeData calldata xyzBridgeData,
         BridgeData calldata wethBridgeData,
         bytes calldata permitData
     ) external whenNotPaused {
@@ -167,24 +151,24 @@ contract MiroMigrator is Ownable, Pausable {
             beneficiary = msg.sender;
         }
 
-        SE_USDC.permit(permitData);
+        SE_XYZ.permit(permitData);
 
         // XYZ to PSP is 1:1
-        (int256 id, uint256 usdcAmount, uint256 wethAmount) = unstakeSeUSDC(seUSDCAmount);
+        (int256 id, uint256 xyzAmount, uint256 wethAmount) = unstakeSeXYZ(seXYZAmount);
 
-        // BURN USDC
-        // USDC.transfer(BURN_ADDR, usdcAmount);
+        // BURN XYZ
+        // XYZ.transfer(BURN_ADDR, xyzAmount);
 
         // Create the message hash
         bytes memory message = abi.encode(
             id,
-            usdcAmount - usdcBridgeData.relayerFee,
+            xyzAmount - xyzBridgeData.relayerFee,
             wethAmount - wethBridgeData.relayerFee,
             beneficiary
         );
 
-        // bridge USDC
-        _bridgeAcross(usdcAmount, false, destChainId, usdcBridgeData, message);
+        // bridge XYZ
+        _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);
         // bridge WETH
         _bridgeAcross(wethAmount, true, destChainId, wethBridgeData, message);
     }
@@ -199,14 +183,14 @@ contract MiroMigrator is Ownable, Pausable {
         if (isWeth) {
             WETH.safeApprove(address(SPOKE_POOL), amount);
         } else {
-            USDC.safeApprove(address(SPOKE_POOL), amount);
+            XYZ.safeApprove(address(SPOKE_POOL), amount);
         }
 
         SPOKE_POOL.depositV3(
             msg.sender,
             bridgeConfigs[destChainId].bridgeStaking,
-            isWeth ? address(WETH) : address(USDC),
-            isWeth ? bridgeConfigs[destChainId].weth : bridgeConfigs[destChainId].usdc,
+            isWeth ? address(WETH) : address(XYZ),
+            isWeth ? bridgeConfigs[destChainId].weth : bridgeConfigs[destChainId].xyz,
             amount,
             amount - bridgeData.relayerFee,
             destChainId,

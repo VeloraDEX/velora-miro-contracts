@@ -3,7 +3,7 @@ pragma solidity 0.8.28;
 
 // Interfaces
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import { ISeUSDC } from "./interfaces/ISeUSDC.sol";
+import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
 import { IAcrossMessageHandler } from "./interfaces/IAcrossMessageHandler.sol";
 
 // Contracts
@@ -32,15 +32,15 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
 
     address public immutable SPOKE_POOL;
 
-    address public immutable USDC;
+    address public immutable XYZ;
     address public immutable WETH;
 
-    address public immutable SE_USDC;
+    address public immutable SE_XYZ;
 
     struct Staking {
-        bool usdcReceived;
+        bool xyzReceived;
         bool wethReceived;
-        uint256 usdcAmount; // From the message
+        uint256 xyzAmount; // From the message
         uint256 wethAmount; // From the message
         address beneficiary; // From the message
     }
@@ -48,7 +48,7 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
     /**
      * @dev Map the hash of the updatedMessage to its Staking.
      *      The same updatedMessage should be provided in separate calls:
-     *         - One for USDC
+     *         - One for XYZ
      *         - One for WETH
      */
     mapping(bytes32 hash => Staking data) public stakingData;
@@ -60,14 +60,14 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
 
     /**
      * @param spokePool The address of Across spoke pool
-     * @param usdc The address of token USDC
+     * @param xyz The address of token XYZ
      * @param weth The address of token WETH
      */
-    constructor(address spokePool, address usdc, address weth, address _seUSDC) Ownable(msg.sender) {
+    constructor(address spokePool, address xyz, address weth, address _seXYZ) Ownable(msg.sender) {
         SPOKE_POOL = spokePool;
-        SE_USDC = _seUSDC;
-        // todo: consider getting token addresses from SE_USDC contract
-        USDC = usdc;
+        SE_XYZ = _seXYZ;
+        // todo: consider getting token addresses from SE_XYZ contract
+        XYZ = xyz;
         WETH = weth;
     }
 
@@ -79,7 +79,7 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
     }
 
     modifier onlyStakedToken(address token) {
-        if (token != USDC && token != WETH) {
+        if (token != XYZ && token != WETH) {
             revert InvalidStakedToken();
         }
         _;
@@ -87,12 +87,12 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
 
     /**
      * @notice Called by another contract (or system) to handle cross-chain messages.
-     *         The `updatedMessage` encodes (uint256 USDCAmount, uint256 WETHAmount, address beneficiary).
+     *         The `updatedMessage` encodes (uint256 XYZAmount, uint256 WETHAmount, address beneficiary).
      *
-     * @param receivedToken  The token being delivered in this transaction (must be USDC or WETH)
+     * @param receivedToken  The token being delivered in this transaction (must be XYZ or WETH)
      * @param receivedAmount The amount of `receivedToken` delivered
      * @param {sender}       The caller (for reference if needed)
-     * @param updatedMessage Encoded data: (uint256 USDCAmount, uint256 WETHAmount, address beneficiary)
+     * @param updatedMessage Encoded data: (uint256 XYZAmount, uint256 WETHAmount, address beneficiary)
      *
      * @return success True if, after this call, both tokens are received (i.e., "EXECUTED"); false otherwise
      */
@@ -107,8 +107,8 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
             revert InsufficientReceivedAmount();
         }
 
-        // id, USDCAmount, WETHAmount, beneficiary
-        (, uint256 usdcAmount, uint256 wethAmount, address beneficiary) = abi.decode(
+        // id, XYZAmount, WETHAmount, beneficiary
+        (, uint256 xyzAmount, uint256 wethAmount, address beneficiary) = abi.decode(
             updatedMessage,
             (int256, uint256, uint256, address)
         );
@@ -122,25 +122,25 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         // If this record does NOT_EXIST yet => beneficiary == address(0)
         if (info.beneficiary == address(0)) {
             // Initialize it
-            info.usdcAmount = usdcAmount;
+            info.xyzAmount = xyzAmount;
             info.wethAmount = wethAmount;
             info.beneficiary = beneficiary;
         }
 
         // If both tokens are already received, we consider it "EXECUTED"
         // and do not process further. But let's double-check to avoid overwriting anything.
-        if (info.usdcReceived && info.wethReceived) {
+        if (info.xyzReceived && info.wethReceived) {
             return false; // It's already "EXECUTED"
         }
 
-        // 2. Check amounts based on whether it's USDC or WETH
-        if (receivedToken == USDC) {
-            // Must match the USDCAmount
-            if (receivedAmount != info.usdcAmount) {
+        // 2. Check amounts based on whether it's XYZ or WETH
+        if (receivedToken == XYZ) {
+            // Must match the XYZAmount
+            if (receivedAmount != info.xyzAmount) {
                 return false;
             }
-            allocatedTokens[USDC] += receivedAmount;
-            info.usdcReceived = true;
+            allocatedTokens[XYZ] += receivedAmount;
+            info.xyzReceived = true;
         } else {
             // Must match the WETHAmount
             if (receivedAmount != info.wethAmount) {
@@ -151,15 +151,15 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         }
 
         // 3. If both tokens are now received, we can consider it as EXECUTED
-        if (info.usdcReceived && info.wethReceived) {
-            allocatedTokens[USDC] -= info.usdcAmount;
+        if (info.xyzReceived && info.wethReceived) {
+            allocatedTokens[XYZ] -= info.xyzAmount;
             allocatedTokens[WETH] -= info.wethAmount;
 
-            USDC.safeApprove(address(SE_USDC), info.usdcAmount);
-            WETH.safeApprove(address(SE_USDC), info.wethAmount);
+            XYZ.safeApprove(address(SE_XYZ), info.xyzAmount);
+            WETH.safeApprove(address(SE_XYZ), info.wethAmount);
 
-            ISeUSDC(SE_USDC).depositUSDCAndWeth(info.usdcAmount, info.wethAmount, 2, "");
-            SE_USDC.safeTransfer(info.beneficiary, SE_USDC.getBalance());
+            ISeXYZ(SE_XYZ).depositXYZAndWeth(info.xyzAmount, info.wethAmount, 2, "");
+            SE_XYZ.safeTransfer(info.beneficiary, SE_XYZ.getBalance());
 
             return true; // EXECUTED
         }
@@ -186,16 +186,16 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         }
 
         // Make sure staking has not been executed
-        if (info.usdcReceived && info.wethReceived) {
+        if (info.xyzReceived && info.wethReceived) {
             revert StakingAlreadyExecuted();
         }
 
-        // If USDC was received, transfer it out
-        if (info.usdcReceived) {
+        // If XYZ was received, transfer it out
+        if (info.xyzReceived) {
             // Reset the flag so it won't be withdrawn again
-            info.usdcReceived = false;
-            allocatedTokens[USDC] -= info.usdcAmount;
-            USDC.safeTransfer(info.beneficiary, info.usdcAmount);
+            info.xyzReceived = false;
+            allocatedTokens[XYZ] -= info.xyzAmount;
+            XYZ.safeTransfer(info.beneficiary, info.xyzAmount);
         } else {
             // If WETH was received, transfer it out
             info.wethReceived = false;
@@ -220,15 +220,15 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         }
 
         // Make sure staking has not been executed
-        if (info.usdcReceived && info.wethReceived) {
+        if (info.xyzReceived && info.wethReceived) {
             revert StakingAlreadyExecuted();
         }
 
-        // If USDC was received, transfer it to the beneficiary
-        if (info.usdcReceived) {
-            info.usdcReceived = false;
-            allocatedTokens[USDC] -= info.usdcAmount;
-            USDC.safeTransfer(info.beneficiary, info.usdcAmount);
+        // If XYZ was received, transfer it to the beneficiary
+        if (info.xyzReceived) {
+            info.xyzReceived = false;
+            allocatedTokens[XYZ] -= info.xyzAmount;
+            XYZ.safeTransfer(info.beneficiary, info.xyzAmount);
         }
 
         // If WETH was received, transfer it to the beneficiary

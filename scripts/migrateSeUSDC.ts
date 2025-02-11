@@ -1,8 +1,7 @@
 import axios from "axios";
 import dotenv from "dotenv";
 dotenv.config();
-import { ethers, Wallet } from "ethers";
-import { Interface } from 'ethers/lib/utils';
+import { ethers, Wallet, Interface } from "ethers";
 import MiroMigratorAbi from './MiroMigratorAbi.json'
 
 const ACROSS_BASE_URL = "https://app.across.to";
@@ -45,7 +44,7 @@ const providers = {
 const srcChainId = 8453;
 const destChainId = srcChainId === 8453 ? 10 : 8453;
 
-const provider = new ethers.providers.StaticJsonRpcProvider(providers[srcChainId]);
+const provider = new ethers.JsonRpcProvider(providers[srcChainId]);
 
 const wallet = new Wallet(process.env.PK as string, provider);
 
@@ -108,9 +107,8 @@ async function executeMigrateAndBridge() {
     toChainId: destChainId,
   });
 
-  const gasPrice = await provider.getGasPrice();
+  const feeData = await provider.getFeeData();
   const tx = await wallet.sendTransaction({
-    gasPrice: gasPrice.toBigInt() * 2n,
     to: MIRO_MIGRATOR[srcChainId],
     // gasLimit: 601078,
     data: iface.encodeFunctionData("migrateSeUSDCAndBridge", [
@@ -124,6 +122,7 @@ async function executeMigrateAndBridge() {
       { ...wethBridgeData, relayerFee: (BigInt(wethBridgeData.relayerFee) + 357_142_857_142_8n).toString() },
       params.permitData,
     ]),
+    ...feeData,
   });
 
   console.log(await tx.wait());

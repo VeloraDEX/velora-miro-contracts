@@ -1,9 +1,8 @@
-// SPDX-License-Identifier: BUSL-1.1
-pragma solidity ^0.8.0;
-// TODO: check SPDX license identifier
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
 
 /// @notice Interface for Across SpokePool contracts to perform bridge
-interface IAcross {
+interface IAcrossSpokePool {
     /*//////////////////////////////////////////////////////////////
                                 EXTERNAL
     //////////////////////////////////////////////////////////////*/

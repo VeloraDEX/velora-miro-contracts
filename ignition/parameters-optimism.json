@@ -1,0 +1,8 @@
+{
+  "$global": {
+    "shouldBeAllowed": true
+  },
+  "MyModule": {
+    "shouldBeAllowed": false
+  }
+}

@@ -198,31 +198,6 @@ contract MiroMigrator is Ownable, Pausable {
         SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
-    function migrateXYZtoSeXYZ(
-        uint256 xyzAmount,
-        uint256 wethAmount,
-        uint256 minBptOut,
-        bytes calldata permitData
-    ) external payable whenNotPaused {
-        XYZ.permit(permitData);
-
-        // in original implementation, PSP should be burned
-        // XYZ.safeTransferFrom(msg.sender, BURN_ADDR, xyzAmount);
-        XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
-
-        if (msg.value > 0) {
-            if (msg.value != wethAmount) {
-                revert InsufficientMsgValue();
-            }
-            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(xyzAmount, minBptOut, "");
-        } else {
-            WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
-            ISeXYZ(SE_XYZ).depositXYZAndWeth(xyzAmount, wethAmount, minBptOut, "");
-        }
-
-        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
-    }
-
     function _unstakeSeXYZ(uint256 seXYZAmount) internal returns (int256, uint256, uint256) {
         SE_XYZ.safeTransferFrom(msg.sender, address(this), seXYZAmount);
 

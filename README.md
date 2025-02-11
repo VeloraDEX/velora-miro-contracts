@@ -6,11 +6,39 @@ This repository contains Miro's staking related smart contracts
 
 ### TimeLockedERC20
 
-### seUSDC (Placeholder Name)
+ERC20 extension that allows time locking tokens for a certain periods of time.
+
+Has 2 roles:
+
+- `MIGRATOR` - addresses with this role are allowed to bypass time lock
+- `DEFAULT_ADMIN_ROLE` - admin role. Can change time lock parameters and grand roles to others
+
+### seXYZ (Placeholder Name)
+
+Project Miro staking contract.
+
+Utilizes `TimeLockedERC20` to lock `20WETH/80XYZ` liquidity tokens and `ERC20Votes` for DAO voting capabilities.
 
 ### MiroMigrator
 
+Migrator contract, allows users to migrate their stakes from previous versions to `seXYZ`.
+
+Supports following migration routes:
+- `PSP` -> `XYZ`
+- `sePSP1` -> `XYZ`
+- `sePSP2` -> `seXYZ`
+- `PSP` + `(W)ETH` -> `seXYZ`
+- `sePSP1` + `(W)ETH` -> `seXYZ`
+
+Also supports following cross-chain migrations using `Across` protocol:
+- `seXYZ` -> `seXYZ`
+- `sePSP2` -> `seXYZ`
+
 ### BridgeStaking
+
+Helper contract, which is responsible for handling staking on destination chain during cross-chain migrations.
+
+Utilizes `Across`'s `AcrossMessageHandler` interface with  `handleV3AcrossMessage` method.
 
 ## Setup
 

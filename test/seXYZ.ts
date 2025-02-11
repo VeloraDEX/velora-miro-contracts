@@ -1,14 +1,13 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers';
-import { assert, expect } from 'chai';
-import { ethers, ignition } from 'hardhat';
-import parameters from '../ignition/parameters-base.json';
 import {
-  ERC20__factory,
-  IWeightedPoolFactoryV4__factory,
-} from '../typechain-types';
+  loadFixture,
+  time,
+} from '@nomicfoundation/hardhat-toolbox/network-helpers';
+import { expect } from 'chai';
+import { ethers } from 'hardhat';
+import { IWeightedPoolFactoryV4__factory } from '../typechain-types';
 import { AddressLike, BigNumberish, BytesLike } from 'ethers';
 
-describe('seXYZ', function () {
+describe.only('seXYZ', function () {
   const XYZToMint = 1_000_000n * 10n ** 18n;
   const wethAddress = '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2';
   const weightedPoolFactoryAddress =
@@ -19,8 +18,8 @@ describe('seXYZ', function () {
   const maxTimeLockDuration = timeLockDuration * 2;
 
   const balancerVaultAddress = '0xBA12222222228d8Ba445958a75a0704d566BF2C8';
-  const xyzToDeposit = 100n * 10n ** 6n;
-  const ethToDeposit = (100n * 10n ** 6n) / 4n;
+  const xyzToDeposit = 100n * 10n ** 18n;
+  const ethToDeposit = (100n * 10n ** 18n) / 4n;
   const oneEth = ethers.parseEther('1');
 
   async function deployAndMintXYZFixture() {
@@ -79,11 +78,6 @@ describe('seXYZ', function () {
       balancerVaultAddress,
       ethers.id('20WETH/80XYZ' + Date.now().toString()),
     ];
-    const calldata =
-      IWeightedPoolFactoryV4__factory.createInterface().encodeFunctionData(
-        'create',
-        weightedPoolCreationParams,
-      );
     // Get created pool address
     const weightedPoolAddress = await weightedPoolFactory.create.staticCall(
       ...weightedPoolCreationParams,
@@ -97,6 +91,30 @@ describe('seXYZ', function () {
       'IWeightedPool',
       weightedPoolAddress,
     );
+    // Initialize pool
+    const balancerVault = await ethers.getContractAt(
+      'IVault',
+      balancerVaultAddress,
+    );
+    const poolId = await weightedPool.getPoolId.staticCall();
+    await weth.connect(xyzHolder).deposit({ value: ethToDeposit });
+    await xyz.connect(xyzHolder).approve(balancerVaultAddress, xyzToDeposit);
+    await weth.connect(xyzHolder).approve(balancerVaultAddress, ethToDeposit);
+    const amounts =
+      wethAddress > xyzAddress
+        ? [xyzToDeposit, ethToDeposit]
+        : [ethToDeposit, xyzToDeposit];
+    await balancerVault
+      .connect(xyzHolder)
+      .joinPool(poolId, xyzHolder.address, xyzHolder.address, {
+        assets: tokens,
+        maxAmountsIn: amounts,
+        userData: ethers.AbiCoder.defaultAbiCoder().encode(
+          ['uint8', 'uint256[]', 'uint256'],
+          [0, amounts, 1],
+        ),
+        fromInternalBalance: false,
+      });
 
     return { xyz, weth, xyzHolder, weightedPool };
   }
@@ -119,7 +137,7 @@ describe('seXYZ', function () {
       wethAddress,
     ]);
 
-    return { seXYZ, weth, xyz, staker };
+    return { seXYZ, weth, xyz, staker, bpt };
   }
 
   describe('Deposit', function () {
@@ -169,7 +187,7 @@ describe('seXYZ', function () {
 
   describe('Withdraw', function () {
     const deployAndDepositFixture = async () => {
-      const { seXYZ, xyz, weth, staker } =
+      const { seXYZ, xyz, weth, staker, bpt } =
         await loadFixture(deploySeXYZFixture);
 
       // Approve and deposit
@@ -178,7 +196,7 @@ describe('seXYZ', function () {
 
       const depositedAmount = await seXYZ.balanceOf(staker.address);
 
-      return { seXYZ, xyz, weth, staker, depositedAmount };
+      return { seXYZ, xyz, weth, staker, depositedAmount, bpt };
     };
 
     it('seXYZ -> USDC + WETH', async () => {
@@ -189,6 +207,8 @@ describe('seXYZ', function () {
       const xyzBalanceBefore = await xyz.balanceOf(staker);
 
       await seXYZ.connect(staker).requestWithdraw(depositedAmount);
+
+      await time.increase(timeLockDuration);
 
       await seXYZ.connect(staker).withdrawXYZAndWeth(0, 1, 1);
 
@@ -208,6 +228,8 @@ describe('seXYZ', function () {
 
       await seXYZ.connect(staker).requestWithdraw(depositedAmount);
 
+      await time.increase(timeLockDuration);
+
       await seXYZ.connect(staker).withdrawXYZAndEth(0, 1, 1);
 
       const ethBalanceAfter = await ethers.provider.getBalance(staker);
@@ -218,19 +240,21 @@ describe('seXYZ', function () {
     });
 
     it('seXYZ -> BPT', async () => {
-      const { seXYZ, staker, xyz, depositedAmount } =
+      const { seXYZ, staker, depositedAmount, bpt } =
         await deployAndDepositFixture();
+
+      const balanceBefore = await bpt.balanceOf(staker);
 
       await seXYZ.connect(staker).requestWithdraw(depositedAmount);
 
+      await time.increase(timeLockDuration);
+
       await seXYZ.connect(staker).withdraw(0);
 
-      const bpt = ERC20__factory.connect(
-        parameters.$global.XYZ_WETH_BPT,
-        ethers.provider,
-      );
+      const balanceAfter = await bpt.balanceOf(staker);
+      const receivedAmount = balanceAfter - balanceBefore;
 
-      expect(depositedAmount).to.equal(await bpt.balanceOf(staker));
+      expect(depositedAmount).to.equal(receivedAmount);
     });
   });
 });

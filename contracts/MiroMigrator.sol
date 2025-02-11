@@ -108,7 +108,7 @@ contract MiroMigrator is Ownable, Pausable {
         XYZ.safeTransfer(msg.sender, pspAmount);
     }
 
-    //We just burn sePSP1 without worrying about unstaking it since it's a 1:1 XYZ
+    // We just burn sePSP1 without worrying about unstaking it since it's a 1:1 XYZ
     function migrateSePSP1toXYZ(uint256 sePSP1Amount, bytes calldata permitData) external whenNotPaused {
         SE_PSP1.permit(permitData);
 
@@ -134,7 +134,7 @@ contract MiroMigrator is Ownable, Pausable {
             ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, "");
         }
 
-        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.balanceOf(address(this)));
+        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
     function migrateSePSP1toSeXYZ(
@@ -148,14 +148,16 @@ contract MiroMigrator is Ownable, Pausable {
         SE_PSP1.safeTransferFrom(msg.sender, BURN_ADDR, sePSP1Amount);
 
         if (msg.value > 0) {
-            require(msg.value == wethAmount, "Invalid wethAmount");
+            if (msg.value != wethAmount) {
+                revert InsufficientMsgValue();
+            }
             ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(sePSP1Amount, minBptOut, "");
         } else {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
             ISeXYZ(SE_XYZ).depositXYZAndWeth(sePSP1Amount, wethAmount, minBptOut, "");
         }
 
-        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.balanceOf(address(this)));
+        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
     function migrateSePSP2toSeXYZ(
@@ -181,8 +183,8 @@ contract MiroMigrator is Ownable, Pausable {
         // minBptOut = sePSP2Amount - slippage
 
         // just withdrawn
-        uint256 wethAmount = WETH.balanceOf(address(this));
-        uint256 pspAmount = PSP.balanceOf(address(this));
+        uint256 wethAmount = WETH.getBalance();
+        uint256 pspAmount = PSP.getBalance();
 
         // Burn PSP
         PSP.safeTransfer(BURN_ADDR, pspAmount);
@@ -191,7 +193,7 @@ contract MiroMigrator is Ownable, Pausable {
         ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, "");
 
         //safeTransfer seXYZ to msg.sender
-        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.balanceOf(address(this)));
+        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
     function migrateXYZtoSeXYZ(
@@ -232,8 +234,8 @@ contract MiroMigrator is Ownable, Pausable {
         ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
 
         // just withdrawn
-        uint256 wethAmount = WETH.balanceOf(address(this));
-        uint256 xyzAmount = XYZ.balanceOf(address(this));
+        uint256 wethAmount = WETH.getBalance();
+        uint256 xyzAmount = XYZ.getBalance();
 
         return (withdrawRequestId, xyzAmount, wethAmount);
     }

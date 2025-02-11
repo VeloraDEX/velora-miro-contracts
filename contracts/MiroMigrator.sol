@@ -128,7 +128,7 @@ contract MiroMigrator is Ownable, Pausable {
 
         if (msg.value > 0) {
             if (msg.value != wethAmount) {
-              revert InsufficientMsgValue();
+                revert InsufficientMsgValue();
             }
             ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(pspAmount, minBptOut, "");
         } else {

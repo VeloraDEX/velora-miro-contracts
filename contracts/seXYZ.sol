@@ -4,6 +4,7 @@ pragma solidity 0.8.28;
 // Interfaces
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { IVault } from "./interfaces/IVault.sol";
+import { IWeightedPool } from "./interfaces/IWeightedPool.sol";
 //import { ISeXYZ.sol } from "./interfaces/ISeXYZ.sol.sol"; // todo: use the interface
 
 // Contracts
@@ -48,14 +49,13 @@ contract seXYZ is ERC20Votes, TimeLockedERC20 {
         uint256 _maxTimeLockDuration,
         IVault balancerVault,
         address xyz,
-        address weth,
-        bytes32 poolId
+        address weth
     ) TimeLockedERC20(NAME, SYMBOL, _asset, _timeLockDuration, _minTimeLockDuration, _maxTimeLockDuration) {
         BALANCER_VAULT = balancerVault;
         XYZ = xyz;
         WETH = weth;
         BPT = _asset;
-        WETH20_XYZ80_POOL_ID = poolId;
+        WETH20_XYZ80_POOL_ID = IWeightedPool(_asset).getPoolId();
         IS_REVERSED_BALANCER_PAIR = weth > xyz;
     }
 

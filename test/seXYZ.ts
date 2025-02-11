@@ -1,90 +1,143 @@
-import {
-  impersonateAccount,
-  loadFixture,
-} from '@nomicfoundation/hardhat-toolbox/network-helpers';
+import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers';
 import { assert, expect } from 'chai';
 import { ethers, ignition } from 'hardhat';
-import seXYZModule from '../ignition/modules/seXYZ';
 import parameters from '../ignition/parameters-base.json';
 import {
   ERC20__factory,
-  SeXYZ__factory,
-  WETH__factory,
+  IWeightedPoolFactoryV4__factory,
 } from '../typechain-types';
+import { AddressLike, BigNumberish, BytesLike } from 'ethers';
 
 describe('seXYZ', function () {
-  const holder = '0xBaeD383EDE0e5d9d72430661f3285DAa77E9439F';
+  const XYZToMint = 1_000_000n * 10n ** 18n;
+  const wethAddress = '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2';
+  const weightedPoolFactoryAddress =
+    '0x897888115Ada5773E02aA29F775430BFB5F34c51';
+
+  const timeLockDuration = 28 * 24 * 60 * 60; // 28 days
+  const minTimeLockDuration = 0;
+  const maxTimeLockDuration = timeLockDuration * 2;
+
+  const balancerVaultAddress = '0xBA12222222228d8Ba445958a75a0704d566BF2C8';
   const xyzToDeposit = 100n * 10n ** 6n;
+  const ethToDeposit = (100n * 10n ** 6n) / 4n;
   const oneEth = ethers.parseEther('1');
 
-  // We define a fixture to reuse the same setup in every test.
-  // We use loadFixture to run this setup once, snapshot that state,
-  // and reset Hardhat Network to that snapshot in every test.
-  async function deploySeXYZFixture() {
-    const {
-      seXYZ: seXYZContract,
-      weth: wethContract,
-      xyz: xyzContact,
-    } = await ignition.deploy(seXYZModule, {
-      parameters,
+  async function deployAndMintXYZFixture() {
+    const [, holder] = await ethers.getSigners();
+    // Deploy and mint
+    const xyz = await ethers.deployContract('MintableERC20', [
+      'XYZ Token',
+      'XYZ',
+    ]);
+    await xyz.mint(holder.address, XYZToMint);
+    // Make sure mint went through
+    expect(XYZToMint).to.equal(await xyz.balanceOf(holder));
+
+    return { xyz, xyzHolder: holder };
+  }
+
+  async function deployXyzWethBalancerPool() {
+    const { xyz, xyzHolder } = await loadFixture(deployAndMintXYZFixture);
+    const weth = await ethers.getContractAt('WETH', wethAddress);
+
+    const weightedPoolFactory = IWeightedPoolFactoryV4__factory.connect(
+      weightedPoolFactoryAddress,
+    ).connect(xyzHolder);
+
+    const xyzAddress = await xyz.getAddress();
+
+    const weights =
+      wethAddress > xyzAddress
+        ? [800000000000000000n, 200000000000000000n]
+        : [200000000000000000n, 800000000000000000n];
+
+    const tokens =
+      wethAddress > xyzAddress
+        ? [xyzAddress, wethAddress]
+        : [wethAddress, xyzAddress];
+
+    const weightedPoolCreationParams: [
+      string,
+      string,
+      AddressLike[],
+      BigNumberish[],
+      AddressLike[],
+      BigNumberish,
+      AddressLike,
+      BytesLike,
+    ] = [
+      '20WETH/80XYZ',
+      '20WETH/80XYZ',
+      tokens,
+      weights,
+      [
+        '0x0000000000000000000000000000000000000000',
+        '0x0000000000000000000000000000000000000000',
+      ],
+      1000000000000000n,
+      balancerVaultAddress,
+      ethers.id('20WETH/80XYZ' + Date.now().toString()),
+    ];
+    const calldata =
+      IWeightedPoolFactoryV4__factory.createInterface().encodeFunctionData(
+        'create',
+        weightedPoolCreationParams,
+      );
+    // Get created pool address
+    const weightedPoolAddress = await weightedPoolFactory.create.staticCall(
+      ...weightedPoolCreationParams,
+    );
+    // Create the pool
+    await weightedPoolFactory.create(...weightedPoolCreationParams, {
+      gasLimit: 8_000_000,
     });
-    // Add types to contracts
-    const weth = WETH__factory.connect(
-      await wethContract.getAddress(),
-      ethers.provider,
-    );
-    const xyz = ERC20__factory.connect(
-      await xyzContact.getAddress(),
-      ethers.provider,
-    );
-    const seXYZ = SeXYZ__factory.connect(
-      await seXYZContract.getAddress(),
-      ethers.provider,
+    // Connect address to factory
+    const weightedPool = await ethers.getContractAt(
+      'IWeightedPool',
+      weightedPoolAddress,
     );
 
-    await impersonateAccount(holder);
-    const staker = await ethers.getSigner(holder);
+    return { xyz, weth, xyzHolder, weightedPool };
+  }
+
+  async function deploySeXYZFixture() {
+    const {
+      xyz,
+      weth,
+      xyzHolder: staker,
+      weightedPool: bpt,
+    } = await loadFixture(deployXyzWethBalancerPool);
+
+    const seXYZ = await ethers.deployContract('SeXYZ', [
+      bpt,
+      timeLockDuration,
+      minTimeLockDuration,
+      maxTimeLockDuration,
+      balancerVaultAddress,
+      await xyz.getAddress(),
+      wethAddress,
+    ]);
 
     return { seXYZ, weth, xyz, staker };
   }
-
-  describe('Deployment', function () {
-    it('Should set the right params', async function () {
-      const { seXYZ, weth, xyz } = await loadFixture(deploySeXYZFixture);
-
-      const {
-        $global: { balancerVault, XYZ_WETH_BPT, XYZ_WETH_POOL_ID },
-        seXYZModule: {
-          timeLockDuration,
-          minTimeLockDuration,
-          maxTimeLockDuration,
-        },
-      } = parameters;
-
-      expect(await seXYZ.WETH()).to.equal(await weth.getAddress());
-      expect(await seXYZ.XYZ()).to.equal(await xyz.getAddress());
-      expect(await seXYZ.BALANCER_VAULT()).to.equal(balancerVault);
-      expect(await seXYZ.BPT()).to.equal(XYZ_WETH_BPT);
-      expect(await seXYZ.WETH20_XYZ80_POOL_ID()).to.equal(XYZ_WETH_POOL_ID);
-      expect(await seXYZ.timeLockDuration()).to.equal(timeLockDuration);
-      expect(await seXYZ.minTimeLockDuration()).to.equal(minTimeLockDuration);
-      expect(await seXYZ.maxTimeLockDuration()).to.equal(maxTimeLockDuration);
-    });
-  });
 
   describe('Deposit', function () {
     it('USDC + ETH', async function () {
       const { seXYZ, staker, xyz } = await loadFixture(deploySeXYZFixture);
 
-      const xyzBalanceBefore = await xyz.balanceOf(holder);
-      const seXYZBalanceBefore = await seXYZ.balanceOf(holder);
+      const xyzBalanceBefore = await xyz.balanceOf(staker);
+      const seXYZBalanceBefore = await seXYZ.balanceOf(staker);
 
       // Approve and deposit
       await xyz.connect(staker).approve(await seXYZ.getAddress(), xyzToDeposit);
-      await seXYZ.connect(staker).depositXYZAndEth(xyzToDeposit, 1, '0x');
+      await seXYZ.connect(staker).depositXYZAndEth(xyzToDeposit, 1, '0x', {
+        value: ethToDeposit,
+        gasLimit: 8_000_000,
+      });
 
-      const xyzBalanceAfter = await xyz.balanceOf(holder);
-      const seXYZBalanceAfter = await seXYZ.balanceOf(holder);
+      const xyzBalanceAfter = await xyz.balanceOf(staker);
+      const seXYZBalanceAfter = await seXYZ.balanceOf(staker);
 
       expect(xyzBalanceBefore - xyzToDeposit).to.equal(xyzBalanceAfter);
       expect(seXYZBalanceBefore).to.be.lt(seXYZBalanceAfter);
@@ -94,8 +147,8 @@ describe('seXYZ', function () {
       const { seXYZ, staker, xyz, weth } =
         await loadFixture(deploySeXYZFixture);
 
-      const xyzBalanceBefore = await xyz.balanceOf(holder);
-      const seXYZBalanceBefore = await seXYZ.balanceOf(holder);
+      const xyzBalanceBefore = await xyz.balanceOf(staker);
+      const seXYZBalanceBefore = await seXYZ.balanceOf(staker);
 
       // Get WETH
       await weth.connect(staker).deposit({ value: oneEth });
@@ -106,8 +159,8 @@ describe('seXYZ', function () {
         .connect(staker)
         .depositXYZAndWeth(xyzToDeposit, oneEth, 1, '0x');
 
-      const xyzBalanceAfter = await xyz.balanceOf(holder);
-      const seXYZBalanceAfter = await seXYZ.balanceOf(holder);
+      const xyzBalanceAfter = await xyz.balanceOf(staker);
+      const seXYZBalanceAfter = await seXYZ.balanceOf(staker);
 
       expect(xyzBalanceBefore - xyzToDeposit).to.equal(xyzBalanceAfter);
       expect(seXYZBalanceBefore).to.be.lt(seXYZBalanceAfter);

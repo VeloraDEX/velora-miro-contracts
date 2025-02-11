@@ -1,16 +1,27 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-// Contracts
-import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
-import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
-
 // Interfaces
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { ISeUSDC } from "./interfaces/ISeUSDC.sol";
 import { IAcrossMessageHandler } from "./interfaces/IAcrossMessageHandler.sol";
 
+// Contracts
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
+import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
+
+// Libraries
+import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
+import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
+
 contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
+    /*//////////////////////////////////////////////////////////////
+               LIBRARIES
+    //////////////////////////////////////////////////////////////*/
+
+    using SafeTransferLib for address;
+    using ERC20UtilsLib for address;
+
     error NotAcrossSpokePool();
     error InsufficientReceivedAmount();
     error InsufficientUnallocatedBalance();
@@ -21,10 +32,10 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
 
     address public immutable SPOKE_POOL;
 
-    IERC20 public immutable USDC;
-    IERC20 public immutable WETH;
+    address public immutable USDC;
+    address public immutable WETH;
 
-    ISeUSDC public immutable SE_USDC;
+    address public immutable SE_USDC;
 
     struct Staking {
         bool usdcReceived;
@@ -45,14 +56,14 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
     /**
      * @notice Total amount of tokens that have been received but not yet allocated
      */
-    mapping(IERC20 token => uint256 amount) public allocatedTokens;
+    mapping(address token => uint256 amount) public allocatedTokens;
 
     /**
      * @param spokePool The address of Across spoke pool
      * @param usdc The address of token USDC
      * @param weth The address of token WETH
      */
-    constructor(address spokePool, IERC20 usdc, IERC20 weth, ISeUSDC _seUSDC) Ownable(msg.sender) {
+    constructor(address spokePool, address usdc, address weth, address _seUSDC) Ownable(msg.sender) {
         SPOKE_POOL = spokePool;
         SE_USDC = _seUSDC;
         // todo: consider getting token addresses from SE_USDC contract
@@ -67,7 +78,7 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         _;
     }
 
-    modifier onlyStakedToken(IERC20 token) {
+    modifier onlyStakedToken(address token) {
         if (token != USDC && token != WETH) {
             revert InvalidStakedToken();
         }
@@ -86,13 +97,13 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
      * @return success True if, after this call, both tokens are received (i.e., "EXECUTED"); false otherwise
      */
     function handleV3AcrossMessage(
-        IERC20 receivedToken,
+        address receivedToken,
         uint256 receivedAmount,
         address, // sender
         bytes calldata updatedMessage
     ) external whenNotPaused onlySpokePool onlyStakedToken(receivedToken) returns (bool success) {
         // Make sure received token amount is sufficient
-        if (receivedToken.balanceOf(address(this)) < allocatedTokens[receivedToken] + receivedAmount) {
+        if (receivedToken.getBalance() < allocatedTokens[receivedToken] + receivedAmount) {
             revert InsufficientReceivedAmount();
         }
 
@@ -144,11 +155,11 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
             allocatedTokens[USDC] -= info.usdcAmount;
             allocatedTokens[WETH] -= info.wethAmount;
 
-            USDC.approve(address(SE_USDC), info.usdcAmount);
-            WETH.approve(address(SE_USDC), info.wethAmount);
+            USDC.safeApprove(address(SE_USDC), info.usdcAmount);
+            WETH.safeApprove(address(SE_USDC), info.wethAmount);
 
-            SE_USDC.depositUSDCAndWeth(info.usdcAmount, info.wethAmount, 2, "");
-            SE_USDC.transfer(info.beneficiary, SE_USDC.balanceOf(address(this)));
+            ISeUSDC(SE_USDC).depositUSDCAndWeth(info.usdcAmount, info.wethAmount, 2, "");
+            SE_USDC.safeTransfer(info.beneficiary, SE_USDC.getBalance());
 
             return true; // EXECUTED
         }
@@ -184,12 +195,12 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
             // Reset the flag so it won't be withdrawn again
             info.usdcReceived = false;
             allocatedTokens[USDC] -= info.usdcAmount;
-            IERC20(USDC).transfer(info.beneficiary, info.usdcAmount);
+            USDC.safeTransfer(info.beneficiary, info.usdcAmount);
         } else {
             // If WETH was received, transfer it out
             info.wethReceived = false;
             allocatedTokens[WETH] -= info.wethAmount;
-            IERC20(WETH).transfer(info.beneficiary, info.wethAmount);
+            WETH.safeTransfer(info.beneficiary, info.wethAmount);
         }
     }
 
@@ -217,14 +228,14 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         if (info.usdcReceived) {
             info.usdcReceived = false;
             allocatedTokens[USDC] -= info.usdcAmount;
-            IERC20(USDC).transfer(info.beneficiary, info.usdcAmount);
+            USDC.safeTransfer(info.beneficiary, info.usdcAmount);
         }
 
         // If WETH was received, transfer it to the beneficiary
         if (info.wethReceived) {
             info.wethReceived = false;
             allocatedTokens[WETH] -= info.wethAmount;
-            IERC20(WETH).transfer(info.beneficiary, info.wethAmount);
+            WETH.safeTransfer(info.beneficiary, info.wethAmount);
         }
     }
 
@@ -234,15 +245,15 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
      * @param token The ERC20 token to withdraw.
      * @param to The address to send the withdrawn tokens to.
      */
-    function withdrawUnallocatedTokens(IERC20 token, address to) external onlyOwner returns (uint256) {
+    function withdrawUnallocatedTokens(address token, address to) external onlyOwner returns (uint256) {
         // Get unallocated token amount
-        uint256 unallocatedAmount = token.balanceOf(address(this)) - allocatedTokens[token];
+        uint256 unallocatedAmount = token.getBalance() - allocatedTokens[token];
         // Revert if there's nothing to withdraw
         if (unallocatedAmount <= 0) {
             revert InsufficientUnallocatedBalance();
         }
         // Withdraw
-        IERC20(token).transfer(to, unallocatedAmount);
+        token.safeTransfer(to, unallocatedAmount);
         // Return withdrawn amount
         return unallocatedAmount;
     }

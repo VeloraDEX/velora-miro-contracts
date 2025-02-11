@@ -1,21 +1,29 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
+// Interfaces
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { IVault } from "./interfaces/IVault.sol";
+//import { ISeUSDC } from "./interfaces/ISeUSDC.sol"; // todo: use the interface
+
+// Contracts
 import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import { ERC20Votes } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
 import { TimeLockedERC20 } from "./utils/TimeLockedERC20.sol";
-import { Utils } from "./utils/Utils.sol";
 import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
+
+// Libraries
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
+import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
 
-import { IVault } from "./interfaces/IVault.sol";
-//import { ISeUSDC } from "./interfaces/ISeUSDC.sol"; // todo: use the interface
-
-// use IseUSDC interface
 contract SeUSDC is ERC20Votes, TimeLockedERC20 {
+    /*//////////////////////////////////////////////////////////////
+                       LIBRARIES
+    //////////////////////////////////////////////////////////////*/
+
     using SafeTransferLib for address;
+    using ERC20UtilsLib for address;
 
     error InsufficientAssetsReceived();
 
@@ -23,9 +31,9 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
     string private constant SYMBOL = "seUSDC";
 
     IVault public immutable BALANCER_VAULT;
-    IERC20 public immutable USDC;
-    IERC20 public immutable WETH;
-    IERC20 public immutable BPT;
+    address public immutable USDC;
+    address public immutable WETH;
+    address public immutable BPT;
     bytes32 public immutable WETH20_USDC80_POOL_ID;
 
     bool public immutable IS_REVERSED_BALANCER_PAIR;
@@ -34,13 +42,13 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
     uint256 private constant EXACT_TOKENS_IN_FOR_BPT_OUT = 1;
 
     constructor(
-        IERC20 _asset,
+        address _asset,
         uint256 _timeLockDuration,
         uint256 _minTimeLockDuration,
         uint256 _maxTimeLockDuration,
         IVault balancerVault,
-        IERC20 usdc,
-        IERC20 weth,
+        address usdc,
+        address weth,
         bytes32 poolId
     ) TimeLockedERC20(NAME, SYMBOL, _asset, _timeLockDuration, _minTimeLockDuration, _maxTimeLockDuration) {
         BALANCER_VAULT = balancerVault;
@@ -48,13 +56,13 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
         WETH = weth;
         BPT = _asset;
         WETH20_USDC80_POOL_ID = poolId;
-        IS_REVERSED_BALANCER_PAIR = address(weth) > address(usdc);
+        IS_REVERSED_BALANCER_PAIR = weth > usdc;
     }
 
-    function depositUSDCAndEth(uint256 usdcAmount, uint256 minBptOut, bytes memory usdcPermit) external payable {
-        Utils.permit(USDC, usdcPermit);
+    function depositUSDCAndEth(uint256 usdcAmount, uint256 minBptOut, bytes calldata usdcPermit) external payable {
+        USDC.permit(usdcPermit);
 
-        USDC.transferFrom(msg.sender, address(this), usdcAmount);
+        USDC.safeTransferFrom(msg.sender, address(this), usdcAmount);
 
         uint256 bptAmount = _joinPool(usdcAmount, msg.value, minBptOut, false);
 
@@ -65,12 +73,12 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
         uint256 usdcAmount,
         uint256 wethAmount,
         uint256 minBptOut,
-        bytes memory usdcPermit
+        bytes calldata usdcPermit
     ) external {
-        Utils.permit(USDC, usdcPermit);
+        USDC.permit(usdcPermit);
 
-        USDC.transferFrom(msg.sender, address(this), usdcAmount);
-        WETH.transferFrom(msg.sender, address(this), wethAmount);
+        USDC.safeTransferFrom(msg.sender, address(this), usdcAmount);
+        WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
 
         uint256 bptAmount = _joinPool(usdcAmount, wethAmount, minBptOut, true);
 
@@ -85,7 +93,7 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
         uint256 bptAmount = _withdraw(id);
         (uint256 ethAmount, uint256 usdcAmount) = _exitPool(bptAmount, minPspAmount, minEthAmount, false);
 
-        USDC.transfer(msg.sender, usdcAmount);
+        USDC.safeTransfer(msg.sender, usdcAmount);
         msg.sender.safeTransferETH(ethAmount);
     }
 
@@ -93,8 +101,8 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
         uint256 bptAmount = _withdraw(id);
         (uint256 ethAmount, uint256 usdcAmount) = _exitPool(bptAmount, minPspAmount, minEthAmount, true);
 
-        USDC.transfer(msg.sender, usdcAmount);
-        WETH.transfer(msg.sender, ethAmount);
+        USDC.safeTransfer(msg.sender, usdcAmount);
+        WETH.safeTransfer(msg.sender, ethAmount);
     }
 
     function withdrawUSDCAndEthMulti(int256[] calldata ids, uint256 minPspAmount, uint256 minEthAmount) external {
@@ -105,7 +113,7 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
 
         (uint256 ethAmount, uint256 usdcAmount) = _exitPool(bptAmount, minPspAmount, minEthAmount, false);
 
-        USDC.transfer(msg.sender, usdcAmount);
+        USDC.safeTransfer(msg.sender, usdcAmount);
         msg.sender.safeTransferETH(ethAmount);
     }
 
@@ -117,8 +125,8 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
 
         (uint256 ethAmount, uint256 usdcAmount) = _exitPool(bptAmount, minPspAmount, minEthAmount, true);
 
-        USDC.transfer(msg.sender, usdcAmount);
-        WETH.transfer(msg.sender, ethAmount);
+        USDC.safeTransfer(msg.sender, usdcAmount);
+        WETH.safeTransfer(msg.sender, ethAmount);
     }
 
     function _joinPool(
@@ -149,11 +157,11 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
             fromInternalBalance: false
         });
 
-        uint256 bptBalanceBefore = BPT.balanceOf(address(this));
+        uint256 bptBalanceBefore = BPT.getBalance();
 
-        USDC.approve(address(BALANCER_VAULT), usdcAmount);
+        USDC.safeApprove(address(BALANCER_VAULT), usdcAmount);
         if (isWeth) {
-            WETH.approve(address(BALANCER_VAULT), ethAmount);
+            WETH.safeApprove(address(BALANCER_VAULT), ethAmount);
             BALANCER_VAULT.joinPool(WETH20_USDC80_POOL_ID, address(this), address(this), joinRequest);
         } else {
             BALANCER_VAULT.joinPool{ value: ethAmount }(
@@ -164,7 +172,7 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
             );
         }
 
-        bptAmount = BPT.balanceOf(address(this)) - bptBalanceBefore;
+        bptAmount = BPT.getBalance() - bptBalanceBefore;
 
         if (bptAmount < minBptOut) {
             revert InsufficientAssetsReceived();
@@ -199,7 +207,7 @@ contract SeUSDC is ERC20Votes, TimeLockedERC20 {
             toInternalBalance: false
         });
 
-        BPT.approve(address(BALANCER_VAULT), bptAmount);
+        BPT.safeApprove(address(BALANCER_VAULT), bptAmount);
         BALANCER_VAULT.exitPool(WETH20_USDC80_POOL_ID, address(this), payable(address(this)), exitRequest);
 
         usdcAmount = USDC.balanceOf(address(this));

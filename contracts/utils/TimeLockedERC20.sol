@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+// Contracts
 import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
-import { Utils } from "./Utils.sol";
+
+// Libraries
+import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
+import { ERC20UtilsLib } from "../libraries/ERC20UtilsLib.sol";
 
 error TimelockOutOfRange(uint256 attemptedTimelockDuration);
 error CannotCancelWithdrawalRequest(int256 reqId);
@@ -15,6 +18,13 @@ error CannotWithdrawYet(int256 reqId);
 error InvalidWithdrawalRequestId(int256 reqId);
 
 contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
+    /*//////////////////////////////////////////////////////////////
+                             LIBRARIES
+    //////////////////////////////////////////////////////////////*/
+
+    using SafeTransferLib for address;
+    using ERC20UtilsLib for address;
+
     enum WITHDRAW_STATUS {
         UNUSED,
         UNLOCKING,
@@ -22,7 +32,7 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
         CANCELLED
     }
 
-    IERC20 public immutable asset;
+    address public immutable asset;
 
     uint256 public timeLockDuration;
 
@@ -54,7 +64,7 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
     constructor(
         string memory name,
         string memory symbol,
-        IERC20 _asset,
+        address _asset,
         uint256 _timeLockDuration,
         uint256 _minTimeLockDuration,
         uint256 _maxTimeLockDuration
@@ -88,7 +98,7 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
     }
 
     function depositWithPermit(uint256 _assetAmount, bytes calldata permit) external {
-        Utils.permit(asset, permit);
+        asset.permit(permit);
         deposit(_assetAmount);
     }
 
@@ -121,7 +131,7 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
     }
 
     function deposit(uint256 _assetAmount) public {
-        asset.transferFrom(msg.sender, address(this), _assetAmount);
+        asset.safeTransferFrom(msg.sender, address(this), _assetAmount);
 
         _deposit(_assetAmount);
     }
@@ -134,7 +144,7 @@ contract TimeLockedERC20 is ERC20Permit, Ownable, Pausable {
 
     function withdraw(int256 id) public {
         uint256 _assetAmount = _withdraw(id);
-        asset.transfer(msg.sender, _assetAmount);
+        asset.safeTransfer(msg.sender, _assetAmount);
     }
 
     function _withdraw(int256 id) internal returns (uint256) {

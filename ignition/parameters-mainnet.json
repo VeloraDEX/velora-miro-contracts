@@ -12,5 +12,15 @@
     "timeLockDuration": 0,
     "minTimeLockDuration": 0,
     "maxTimeLockDuration": 13824000
+  },
+  "MiroMigratorModule": {
+    "bridgeConfigs": [
+      [
+        "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
+        "0x4200000000000000000000000000000000000006",
+        "0xa4C812d754D54Edf4135667687F2Ba8EF2c541B6",
+        10
+      ]
+    ]
   }
 }

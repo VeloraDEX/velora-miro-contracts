@@ -57,6 +57,8 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, AccessControl, Pausab
             revert TimelockOutOfRange(_timeLockDuration);
         }
 
+        _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
+
         asset = _asset;
         timeLockDuration = _timeLockDuration;
         minTimeLockDuration = _minTimeLockDuration;

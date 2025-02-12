@@ -7,7 +7,7 @@ import { ethers } from 'hardhat';
 import { IWeightedPoolFactoryV4__factory } from '../typechain-types';
 import { AddressLike, BigNumberish, BytesLike } from 'ethers';
 
-describe.only('seXYZ', function () {
+describe('seXYZ', function () {
   const XYZToMint = 1_000_000n * 10n ** 18n;
   const wethAddress = '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2';
   const weightedPoolFactoryAddress =

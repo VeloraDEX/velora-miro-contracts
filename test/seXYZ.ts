@@ -44,7 +44,7 @@ describe.only('seXYZ', function () {
       weightedPoolFactoryAddress,
     ).connect(xyzHolder);
 
-    const xyzAddress = await xyz.getAddress();
+    const xyzAddress = (await xyz.getAddress()).toLowerCase();
 
     const weights =
       wethAddress > xyzAddress

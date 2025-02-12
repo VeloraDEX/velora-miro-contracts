@@ -8,7 +8,6 @@ import { IWeightedPool } from "./interfaces/IWeightedPool.sol";
 //import { ISeXYZ.sol } from "./interfaces/ISeXYZ.sol.sol"; // todo: use the interface
 
 // Contracts
-import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import { ERC20Votes } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
 import { TimeLockedERC20 } from "./token/TimeLockedERC20.sol";
@@ -218,7 +217,7 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         }
     }
 
-    function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Votes) {
+    function _update(address from, address to, uint256 value) internal override(TimeLockedERC20, ERC20Votes) {
         super._update(from, to, value);
     }
 

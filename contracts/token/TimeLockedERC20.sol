@@ -8,13 +8,13 @@ import { ITimeLockedERC20 } from "../interfaces/ITimeLockedERC20.sol";
 import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { AccessControl } from "@openzeppelin/contracts/access/AccessControl.sol";
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
-import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
+import { ERC20Pausable } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Pausable.sol";
 
 // Libraries
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "../libraries/ERC20UtilsLib.sol";
 
-contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, AccessControl, Pausable {
+contract TimeLockedERC20 is ITimeLockedERC20, ERC20, ERC20Permit, ERC20Pausable, AccessControl {
     /*//////////////////////////////////////////////////////////////
                              LIBRARIES
     //////////////////////////////////////////////////////////////*/
@@ -110,7 +110,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, AccessControl, Pausab
         }
     }
 
-    function cancelWithdrawalRequest(int256 id) external whenNotPaused {
+    function cancelWithdrawalRequest(int256 id) external {
         _cancelWithdrawalRequest(id);
     }
 
@@ -178,7 +178,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, AccessControl, Pausab
                            INTERNAL
     //////////////////////////////////////////////////////////////*/
 
-    function _deposit(uint256 _assetAmount) internal whenNotPaused {
+    function _deposit(uint256 _assetAmount) internal {
         _mint(msg.sender, _assetAmount);
 
         emit Deposited(msg.sender, _assetAmount);
@@ -232,5 +232,9 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, AccessControl, Pausab
         unlockingAssets -= _assetAmount;
 
         emit CancelledWithdrawalRequest(id, msg.sender, _assetAmount);
+    }
+
+    function _update(address from, address to, uint256 value) internal virtual override(ERC20, ERC20Pausable) {
+        super._update(from, to, value);
     }
 }

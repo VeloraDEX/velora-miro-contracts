@@ -194,11 +194,7 @@ describe('TimeLockedERC20', function () {
       );
 
       await expect(
-        timeLock
-          .connect(holder)
-          .depositWithPermit(amountToDeposit, permitData, {
-            gasLimit: 8000000,
-          }),
+        timeLock.connect(holder).depositWithPermit(amountToDeposit, permitData),
       ).to.emit(timeLock, 'Deposited');
 
       expect(await timeLock.balanceOf(holder)).to.equal(amountToDeposit);

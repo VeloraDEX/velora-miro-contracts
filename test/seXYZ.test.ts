@@ -7,7 +7,7 @@ import { ethers } from 'hardhat';
 import { IWeightedPoolFactoryV4__factory } from '../typechain-types';
 import { AddressLike, BigNumberish, BytesLike } from 'ethers';
 
-describe.only('seXYZ', function () {
+describe('seXYZ', function () {
   const XYZToMint = 1_000_000n * 10n ** 18n;
   const wethAddress = '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2';
   const weightedPoolFactoryAddress =
@@ -44,7 +44,7 @@ describe.only('seXYZ', function () {
       weightedPoolFactoryAddress,
     ).connect(xyzHolder);
 
-    const xyzAddress = await xyz.getAddress();
+    const xyzAddress = (await xyz.getAddress()).toLowerCase();
 
     const weights =
       wethAddress > xyzAddress
@@ -83,9 +83,7 @@ describe.only('seXYZ', function () {
       ...weightedPoolCreationParams,
     );
     // Create the pool
-    await weightedPoolFactory.create(...weightedPoolCreationParams, {
-      gasLimit: 8_000_000,
-    });
+    await weightedPoolFactory.create(...weightedPoolCreationParams);
     // Connect address to factory
     const weightedPool = await ethers.getContractAt(
       'IWeightedPool',
@@ -93,7 +91,7 @@ describe.only('seXYZ', function () {
     );
     // Initialize pool
     const balancerVault = await ethers.getContractAt(
-      'IVault',
+      'IBalancerVault',
       balancerVaultAddress,
     );
     const poolId = await weightedPool.getPoolId.staticCall();
@@ -149,10 +147,7 @@ describe.only('seXYZ', function () {
 
       // Approve and deposit
       await xyz.connect(staker).approve(await seXYZ.getAddress(), xyzToDeposit);
-      await seXYZ.connect(staker).depositXYZAndEth(xyzToDeposit, 1, '0x', {
-        value: ethToDeposit,
-        gasLimit: 8_000_000,
-      });
+      await seXYZ.connect(staker).depositXYZAndEth(xyzToDeposit, 1, '0x');
 
       const xyzBalanceAfter = await xyz.balanceOf(staker);
       const seXYZBalanceAfter = await seXYZ.balanceOf(staker);
@@ -219,6 +214,31 @@ describe.only('seXYZ', function () {
       expect(xyzBalanceAfter).to.be.gt(xyzBalanceBefore);
     });
 
+    it('seXYZ -> USDC + WETH | multi', async () => {
+      const { seXYZ, staker, xyz, weth, depositedAmount } =
+        await deployAndDepositFixture();
+
+      const wethBalanceBefore = await weth.balanceOf(staker);
+      const xyzBalanceBefore = await xyz.balanceOf(staker);
+
+      const amountToWithdraw = depositedAmount / 2n;
+
+      // First
+      await seXYZ.connect(staker).requestWithdraw(amountToWithdraw);
+      // Seconds
+      await seXYZ.connect(staker).requestWithdraw(amountToWithdraw);
+
+      await time.increase(timeLockDuration);
+
+      await seXYZ.connect(staker).withdrawXYZAndWethMulti([0, 1], 1, 1);
+
+      const wethBalanceAfter = await weth.balanceOf(staker);
+      const xyzBalanceAfter = await xyz.balanceOf(staker);
+
+      expect(wethBalanceAfter).to.be.gt(wethBalanceBefore);
+      expect(xyzBalanceAfter).to.be.gt(xyzBalanceBefore);
+    });
+
     it('seXYZ -> USDC + ETH', async () => {
       const { seXYZ, staker, xyz, depositedAmount } =
         await deployAndDepositFixture();
@@ -231,6 +251,31 @@ describe.only('seXYZ', function () {
       await time.increase(timeLockDuration);
 
       await seXYZ.connect(staker).withdrawXYZAndEth(0, 1, 1);
+
+      const ethBalanceAfter = await ethers.provider.getBalance(staker);
+      const xyzBalanceAfter = await xyz.balanceOf(staker);
+
+      expect(ethBalanceAfter).to.be.gt(ethBalanceBefore);
+      expect(xyzBalanceAfter).to.be.gt(xyzBalanceBefore);
+    });
+
+    it('seXYZ -> USDC + ETH | multi', async () => {
+      const { seXYZ, staker, xyz, depositedAmount } =
+        await deployAndDepositFixture();
+
+      const ethBalanceBefore = await ethers.provider.getBalance(staker);
+      const xyzBalanceBefore = await xyz.balanceOf(staker);
+
+      const amountToWithdraw = depositedAmount / 2n;
+
+      // First
+      await seXYZ.connect(staker).requestWithdraw(amountToWithdraw);
+      // Second
+      await seXYZ.connect(staker).requestWithdraw(amountToWithdraw);
+
+      await time.increase(timeLockDuration);
+
+      await seXYZ.connect(staker).withdrawXYZAndEthMulti([0, 1], 1, 1);
 
       const ethBalanceAfter = await ethers.provider.getBalance(staker);
       const xyzBalanceAfter = await xyz.balanceOf(staker);

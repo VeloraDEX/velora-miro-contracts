@@ -2,9 +2,9 @@
 pragma solidity 0.8.28;
 
 // Interfaces
+import { IBridgeStaking } from "./interfaces/IBridgeStaking.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
-import { IAcrossMessageHandler } from "./interfaces/IAcrossMessageHandler.sol";
 
 // Contracts
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
@@ -14,63 +14,64 @@ import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
 
-contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
+/// @title Bridge Staking
+/// @notice Contract responsible for staking on destination chain during seXYZ cross-chain bridging
+/// @author Laita Labs
+contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     /*//////////////////////////////////////////////////////////////
-               LIBRARIES
+                             LIBRARIES
     //////////////////////////////////////////////////////////////*/
 
     using SafeTransferLib for address;
     using ERC20UtilsLib for address;
 
-    error NotAcrossSpokePool();
-    error InsufficientReceivedAmount();
-    error InsufficientUnallocatedBalance();
-    error InvalidStakedToken();
-    error UnauthorizedMsgSender();
-    error StakingAlreadyExecuted();
-    error StakingNotStarted();
+    /*//////////////////////////////////////////////////////////////
+                            CONSTANTS
+    //////////////////////////////////////////////////////////////*/
 
+    /// @notice Across protocol's Spoke Pool address
     address public immutable SPOKE_POOL;
 
+    /// @notice XYZ token address
     address public immutable XYZ;
+
+    /// @notice WETH token address
     address public immutable WETH;
 
+    /// @notice seXYZ staked token address
     address public immutable SE_XYZ;
 
-    struct Staking {
-        bool xyzReceived;
-        bool wethReceived;
-        uint256 xyzAmount; // From the message
-        uint256 wethAmount; // From the message
-        address beneficiary; // From the message
-    }
+    /*//////////////////////////////////////////////////////////////
+                            VARIABLES
+    //////////////////////////////////////////////////////////////*/
 
-    /**
-     * @dev Map the hash of the updatedMessage to its Staking.
-     *      The same updatedMessage should be provided in separate calls:
-     *         - One for XYZ
-     *         - One for WETH
-     */
+    /// @dev Map the hash of the updatedMessage to its Staking.
+    ///      The same updatedMessage should be provided in separate calls:
+    ///         - One for XYZ
+    ///         - One for WETH
     mapping(bytes32 hash => Staking data) public stakingData;
 
-    /**
-     * @notice Total amount of tokens that have been received but not yet allocated
-     */
+    /// @notice Total amount of tokens that have been received but not yet allocated
     mapping(address token => uint256 amount) public allocatedTokens;
 
-    /**
-     * @param spokePool The address of Across spoke pool
-     * @param xyz The address of token XYZ
-     * @param weth The address of token WETH
-     */
-    constructor(address spokePool, address xyz, address weth, address _seXYZ) Ownable(msg.sender) {
+    /*//////////////////////////////////////////////////////////////
+                            CONSTRUCTOR
+    //////////////////////////////////////////////////////////////*/
+
+    /// @param spokePool The address of Across spoke pool
+    /// @param seXYZ The address of staked XYZ
+    constructor(address spokePool, address seXYZ) Ownable(msg.sender) {
         SPOKE_POOL = spokePool;
-        SE_XYZ = _seXYZ;
-        // todo: consider getting token addresses from SE_XYZ contract
-        XYZ = xyz;
-        WETH = weth;
+        SE_XYZ = seXYZ;
+        XYZ = ISeXYZ(SE_XYZ).XYZ();
+        WETH = ISeXYZ(SE_XYZ).WETH();
     }
 
+    /*//////////////////////////////////////////////////////////////
+                            MODIFIERS
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Reverts if msg.sender is not Spoke Pool
     modifier onlySpokePool() {
         if (msg.sender != SPOKE_POOL) {
             revert NotAcrossSpokePool();
@@ -78,6 +79,8 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         _;
     }
 
+    /// @notice Reverts if given token is not WETH or XYZ
+    /// @param token Token address
     modifier onlyStakedToken(address token) {
         if (token != XYZ && token != WETH) {
             revert InvalidStakedToken();
@@ -85,17 +88,19 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         _;
     }
 
-    /**
-     * @notice Called by another contract (or system) to handle cross-chain messages.
-     *         The `updatedMessage` encodes (uint256 XYZAmount, uint256 WETHAmount, address beneficiary).
-     *
-     * @param receivedToken  The token being delivered in this transaction (must be XYZ or WETH)
-     * @param receivedAmount The amount of `receivedToken` delivered
-     * @param {sender}       The caller (for reference if needed)
-     * @param updatedMessage Encoded data: (uint256 XYZAmount, uint256 WETHAmount, address beneficiary)
-     *
-     * @return success True if, after this call, both tokens are received (i.e., "EXECUTED"); false otherwise
-     */
+    /*//////////////////////////////////////////////////////////////
+                              STAKING
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Called by another contract (or system) to handle cross-chain messages.
+    ///         The `updatedMessage` encodes (uint256 XYZAmount, uint256 WETHAmount, address beneficiary).
+    ///
+    /// @param receivedToken  The token being delivered in this transaction (must be XYZ or WETH)
+    /// @param receivedAmount The amount of `receivedToken` delivered
+    /// @param {sender}       The caller (for reference if needed)
+    /// @param updatedMessage Encoded data: (uint256 XYZAmount, uint256 WETHAmount, address beneficiary)
+    ///
+    /// @return success True if, after this call, both tokens are received (i.e., "EXECUTED"); false otherwise
     function handleV3AcrossMessage(
         address receivedToken,
         uint256 receivedAmount,
@@ -168,14 +173,11 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         return true;
     }
 
-    /**
-     * @notice Allows the beneficiary to withdraw any tokens that have
-     *         already arrived while it's still "PENDING" (i.e., not both tokens arrived).
-     *         This is useful if bridging is partially complete or stuck,
-     *         but the beneficiary still wants to claim what arrived.
-     *
-     * @param updatedMessage The same message used in handleV3AcrossMessage
-     */
+    /*//////////////////////////////////////////////////////////////
+                                WITHDRAWAL
+    //////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc IBridgeStaking
     function withdrawPendingFundsByBeneficiary(bytes calldata updatedMessage) external {
         bytes32 key = keccak256(updatedMessage);
         Staking storage info = stakingData[key];
@@ -204,12 +206,11 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         }
     }
 
-    /**
-     * @notice Allows the owner to "rescue" any tokens that have been received
-     *         while the transfer is still "PENDING", sending them to the beneficiary.
-     *
-     * @param updatedMessage The same message used in handleV3AcrossMessage
-     */
+    /*//////////////////////////////////////////////////////////////
+                              ADMIN
+    //////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc IBridgeStaking
     function rescuePendingFunds(bytes calldata updatedMessage) external onlyOwner {
         bytes32 key = keccak256(updatedMessage);
         Staking storage info = stakingData[key];
@@ -239,12 +240,7 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         }
     }
 
-    /**
-     * @notice Withdraws unallocated tokens from the contract.
-     * @dev This function can only be called by the owner.
-     * @param token The ERC20 token to withdraw.
-     * @param to The address to send the withdrawn tokens to.
-     */
+    /// @inheritdoc IBridgeStaking
     function withdrawUnallocatedTokens(address token, address to) external onlyOwner returns (uint256) {
         // Get unallocated token amount
         uint256 unallocatedAmount = token.getBalance() - allocatedTokens[token];
@@ -258,18 +254,12 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         return unallocatedAmount;
     }
 
-    /**
-     * @notice Pauses the contract, preventing any state-changing operations.
-     * @dev Can only be called by the owner when the contract is not paused.
-     */
+    /// @inheritdoc IBridgeStaking
     function pause() external onlyOwner whenNotPaused {
         _pause();
     }
 
-    /**
-     * @notice Unpauses the contract, allowing state-changing operations to resume.
-     * @dev Can only be called by the owner when the contract is paused.
-     */
+    /// @inheritdoc IBridgeStaking
     function unpause() external onlyOwner whenPaused {
         _pause();
     }

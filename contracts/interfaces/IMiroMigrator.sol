@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+/// @notice Interface for Miro Project Migrator contract
+/// @author Laita Labs
+interface IMiroMigrator {
+    /*//////////////////////////////////////////////////////////////
+                             TYPES
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Struct containing configuration for destination chain for cross-chain bridging
+    struct BridgeConfig {
+        address xyz;
+        address weth;
+        address bridgeStaking;
+        uint256 destChainId;
+    }
+
+    /// @notice Struct containing data for performing cross-chain bridging
+    struct BridgeData {
+        /// @dev The fee charged by the relayer for this transaction
+        uint256 relayerFee;
+        /// @dev The address of the relayer that has exclusive rights to process this transaction
+        address exclusiveRelayer;
+        /// @dev The timestamp when the quote was provided
+        uint32 quoteTimestamp;
+        /// @dev The deadline by which the transaction must be filled
+        uint32 fillDeadline;
+        /// @dev The deadline until which the relayer has exclusive rights to process the transaction
+        uint32 exclusivityDeadline;
+    }
+
+    /*//////////////////////////////////////////////////////////////
+                             ERRORS
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Insufficient msg.value for the operation
+    error InsufficientMsgValue();
+
+    /// @notice Given destination chain is not in config
+    error InvalidDestinationChainId();
+
+    /*//////////////////////////////////////////////////////////////
+                              MIGRATE
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Migrates PSP to XYZ 1:1
+    /// @param pspAmount Amount of PSP to migrate
+    /// @param permitData Optional encoded PSP permit data
+    function migratePSPtoXYZ(uint256 pspAmount, bytes calldata permitData) external;
+
+    /// @notice Migrates sePSP1 to XYZ 1:1
+    /// @param sePSP1Amount Amount of sePSP1 to migrate
+    /// @param permitData Optional encoded sePSP1 permit data
+    function migrateSePSP1toXYZ(uint256 sePSP1Amount, bytes calldata permitData) external;
+
+    /// @notice Migrates PSP to XYZ and deposits ETH/WETH to seXYZ
+    /// @param pspAmount Amount of PSP to migrate
+    /// @param wethAmount Amount of ETH/WETH to deposit
+    /// @param minBptOut Minimum received amount of seXYZ
+    /// @param permitData Optional encoded PSP permit data
+    function migratePSPtoSeXYZ(
+        uint256 pspAmount,
+        uint256 wethAmount,
+        uint256 minBptOut,
+        bytes calldata permitData
+    ) external payable;
+
+    /// @notice Migrates sePSP1 to XYZ and deposits ETH/WETH to seXYZ
+    /// @param sePSP1Amount Amount of sePSP1 to migrate
+    /// @param wethAmount Amount of ETH/WETH to deposit
+    /// @param minBptOut Minimum received amount of seXYZ
+    /// @param permitData Optional encoded PSP permit data
+    function migrateSePSP1toSeXYZ(
+        uint256 sePSP1Amount,
+        uint256 wethAmount,
+        uint256 minBptOut,
+        bytes calldata permitData
+    ) external payable;
+
+    /// @notice Migrates sePSP2 to seXYZ
+    /// @param sePSP2Amount Amount of sePSP2 to migrate
+    /// @param minBptOut Minimum received amount of seXYZ
+    /// @param permitData Optional encoded sePSP2 permit data
+    function migrateSePSP2toSeXYZ(uint256 sePSP2Amount, uint256 minBptOut, bytes calldata permitData) external;
+
+    /*//////////////////////////////////////////////////////////////
+                          BRIDGE
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Bridges seXYZ to another supported chain
+    /// @param seXYZAmount Amount of seXYZ to migrate
+    /// @param destChainId Destination chain to receive seXYZ on
+    /// @param beneficiary Address to receive seXYZ on destination chain
+    /// @param xyzBridgeData Struct containing data for performing cross-chain bridging of XYZ using Across Protocol
+    /// @param wethBridgeData Struct containing data for performing cross-chain bridging of WETH using Across Protocol
+    /// @param permitData Optional encoded seXYZ permit data
+    function migrateSeXYZAndBridge(
+        uint256 seXYZAmount,
+        uint256 destChainId,
+        address beneficiary,
+        BridgeData calldata xyzBridgeData,
+        BridgeData calldata wethBridgeData,
+        bytes calldata permitData
+    ) external;
+
+    /*//////////////////////////////////////////////////////////////
+                              RECLAIM
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Allows owner to send contract's seXYZ balance to a given address
+    ///         For emergency use only
+    function reClaimXYZ(address to) external;
+
+    /*//////////////////////////////////////////////////////////////
+                              ADMIN
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Sets bridge configurations for cross-chain stake bridging
+    function setBridgeConfigs(BridgeConfig[] calldata _bridgeConfigs) external;
+
+    /// @notice Pauses migration operations
+    function pause() external;
+
+    /// @notice Unpauses migration operations
+    function unpause() external;
+}

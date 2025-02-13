@@ -1,64 +1,102 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-// Interfaces
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import { IVault } from "./interfaces/IVault.sol";
-import { IWeightedPool } from "./interfaces/IWeightedPool.sol";
-//import { ISeXYZ.sol } from "./interfaces/ISeXYZ.sol.sol"; // todo: use the interface
-
 // Contracts
-import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import { ERC20Votes } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
 import { TimeLockedERC20 } from "./token/TimeLockedERC20.sol";
 import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
 
+// Interfaces
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
+import { IBalancerVault } from "./interfaces/IBalancerVault.sol";
+import { IWeightedPool } from "./interfaces/IWeightedPool.sol";
+
 // Libraries
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
 
-contract SeXYZ is ERC20Votes, TimeLockedERC20 {
+/// @title seXYZ Staking Token
+/// @author Laita Labs
+/// @notice Staking token for Project Miro.
+///         Utilizes `TimeLockedERC20` to lock `20WETH/80XYZ` liquidity tokens
+///         and `ERC20Votes` for DAO voting capabilities.
+contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     /*//////////////////////////////////////////////////////////////
-                       LIBRARIES
+                              LIBRARIES
     //////////////////////////////////////////////////////////////*/
 
     using SafeTransferLib for address;
     using ERC20UtilsLib for address;
 
-    error InsufficientAssetsReceived();
+    /*//////////////////////////////////////////////////////////////
+                             CONSTANTS
+    //////////////////////////////////////////////////////////////*/
 
+    /// @notice Staked token name
     string private constant NAME = "Social Escrowed 20WETH-80XYZ BPT";
+
+    /// @notice Staked token symbol
     string private constant SYMBOL = "seXYZ";
 
-    IVault public immutable BALANCER_VAULT;
+    /// @notice Balancer Vault address
+    IBalancerVault public immutable BALANCER_VAULT;
+
+    /// @notice XYZ token address
     address public immutable XYZ;
+
+    /// @notice WETH token address
     address public immutable WETH;
+
+    /// @notice 20WETH-80XYZ BPT liquidity token address
     address public immutable BPT;
-    bytes32 public immutable WETH20_XYZ80_POOL_ID;
 
-    bool public immutable IS_REVERSED_BALANCER_PAIR;
+    /// @notice 20WETH-80XYZ BPT liquidity pool id
+    bytes32 private immutable WETH20_XYZ80_POOL_ID;
 
+    /// @notice Indicates if Balancer Pool pair is reversed
+    bool private immutable IS_REVERSED_BALANCER_PAIR;
+
+    /// @notice WeightedPool's JoinKind.EXACT_BPT_IN_FOR_TOKENS_OUT
     uint256 private constant EXACT_BPT_IN_FOR_TOKENS_OUT = 1;
+
+    /// @notice WeightedPool's ExitKind.EXACT_TOKENS_IN_FOR_BPT_OUT
     uint256 private constant EXACT_TOKENS_IN_FOR_BPT_OUT = 1;
 
+    /*//////////////////////////////////////////////////////////////
+                         CONSTRUCTOR
+    //////////////////////////////////////////////////////////////*/
+
+    /// @param asset 20WETH-80XYZ BPT liquidity token address
+    /// @param timeLockDuration Lock duration for token deposits in seconds
+    /// @param minTimeLockDuration Minimum lock duration for token deposits
+    /// @param maxTimeLockDuration Maximum lock duration for token deposits
+    /// @param balancerVault Balancer Vault address
+    /// @param xyz XYZ token address
+    /// @param weth WETH token address
     constructor(
-        address _asset,
-        uint256 _timeLockDuration,
-        uint256 _minTimeLockDuration,
-        uint256 _maxTimeLockDuration,
-        IVault balancerVault,
+        address asset,
+        uint256 timeLockDuration,
+        uint256 minTimeLockDuration,
+        uint256 maxTimeLockDuration,
+        IBalancerVault balancerVault,
         address xyz,
         address weth
-    ) TimeLockedERC20(NAME, SYMBOL, _asset, _timeLockDuration, _minTimeLockDuration, _maxTimeLockDuration) {
+    ) TimeLockedERC20(NAME, SYMBOL, asset, timeLockDuration, minTimeLockDuration, maxTimeLockDuration) {
         BALANCER_VAULT = balancerVault;
         XYZ = xyz;
         WETH = weth;
-        BPT = _asset;
-        WETH20_XYZ80_POOL_ID = IWeightedPool(_asset).getPoolId();
+        BPT = asset;
+        WETH20_XYZ80_POOL_ID = IWeightedPool(asset).getPoolId();
         IS_REVERSED_BALANCER_PAIR = weth > xyz;
     }
 
+    /*//////////////////////////////////////////////////////////////
+                          DEPOSIT
+    //////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc ISeXYZ
     function depositXYZAndEth(uint256 xyzAmount, uint256 minBptOut, bytes calldata xyzPermit) external payable {
         XYZ.permit(xyzPermit);
 
@@ -69,6 +107,7 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         _deposit(bptAmount);
     }
 
+    /// @inheritdoc ISeXYZ
     function depositXYZAndWeth(
         uint256 xyzAmount,
         uint256 wethAmount,
@@ -83,12 +122,13 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         uint256 bptAmount = _joinPool(xyzAmount, wethAmount, minBptOut, true);
 
         _deposit(bptAmount);
-        // TODO: accept beneficiary and send with mint
-        // _mint(msg.sender, bptAmount);
-
-        //  return bptAmount here
     }
 
+    /*//////////////////////////////////////////////////////////////
+                          WITHDRAWAL
+    //////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc ISeXYZ
     function withdrawXYZAndEth(int256 id, uint256 minXYZAmount, uint256 minEthAmount) external {
         uint256 bptAmount = _withdraw(id);
         (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, false);
@@ -97,6 +137,7 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         msg.sender.safeTransferETH(ethAmount);
     }
 
+    /// @inheritdoc ISeXYZ
     function withdrawXYZAndWeth(int256 id, uint256 minXYZAmount, uint256 minEthAmount) external {
         uint256 bptAmount = _withdraw(id);
         (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, true);
@@ -105,30 +146,41 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         WETH.safeTransfer(msg.sender, ethAmount);
     }
 
-    function withdrawXYZAndEthMulti(int256[] calldata ids, uint256 minPspAmount, uint256 minEthAmount) external {
+    /// @inheritdoc ISeXYZ
+    function withdrawXYZAndEthMulti(int256[] calldata ids, uint256 minXyzAmount, uint256 minEthAmount) external {
         uint256 bptAmount;
         for (uint8 i; i < ids.length; i++) {
             bptAmount += _withdraw(ids[i]);
         }
 
-        (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minPspAmount, minEthAmount, false);
+        (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minXyzAmount, minEthAmount, false);
 
         XYZ.safeTransfer(msg.sender, xyzAmount);
         msg.sender.safeTransferETH(ethAmount);
     }
 
-    function withdrawXYZAndWethMulti(int256[] calldata ids, uint256 minPspAmount, uint256 minEthAmount) external {
+    /// @inheritdoc ISeXYZ
+    function withdrawXYZAndWethMulti(int256[] calldata ids, uint256 minXyzAmount, uint256 minWethAmount) external {
         uint256 bptAmount;
         for (uint8 i; i < ids.length; i++) {
             bptAmount += _withdraw(ids[i]);
         }
 
-        (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minPspAmount, minEthAmount, true);
+        (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minXyzAmount, minWethAmount, true);
 
         XYZ.safeTransfer(msg.sender, xyzAmount);
         WETH.safeTransfer(msg.sender, ethAmount);
     }
 
+    /*//////////////////////////////////////////////////////////////
+                          INTERNAL
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Internal function to join 20WETH-80XYZ Pool during deposits
+    /// @param xyzAmount XYZ token amount
+    /// @param ethAmount ETH/WETH amount
+    /// @param minBptOut Minimum liquidity tokens to receive after joining
+    /// @param isWeth Indicates if deposit is with WETH or ETH
     function _joinPool(
         uint256 xyzAmount,
         uint256 ethAmount,
@@ -150,7 +202,7 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
 
         bytes memory userDataEncoded = abi.encode(EXACT_TOKENS_IN_FOR_BPT_OUT, amountsIn, minBptOut);
 
-        IVault.JoinPoolRequest memory joinRequest = IVault.JoinPoolRequest({
+        IBalancerVault.JoinPoolRequest memory joinRequest = IBalancerVault.JoinPoolRequest({
             assets: assets,
             maxAmountsIn: amountsIn,
             userData: userDataEncoded,
@@ -179,15 +231,20 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         }
     }
 
+    /// @notice Internal function to exit 20WETH-80XYZ Pool during withdrawal
+    /// @param bptAmount Liquidity token amount to withdraw
+    /// @param minXyzAmount Minimum XYZ token amount to receive
+    /// @param minEthAmount Minimum ETH/WETH amount to receive
+    /// @param isWeth Indicates if withdrawal is with WETH or ETH
     function _exitPool(
         uint256 bptAmount,
-        uint256 minPspAmount,
+        uint256 minXyzAmount,
         uint256 minEthAmount,
         bool isWeth
     ) internal returns (uint256 ethAmount, uint256 xyzAmount) {
         uint256[] memory minAmountsOut = new uint256[](2);
         minAmountsOut[0] = minEthAmount;
-        minAmountsOut[1] = minPspAmount;
+        minAmountsOut[1] = minXyzAmount;
 
         address[] memory assets = new address[](2);
         assets[0] = isWeth ? address(WETH) : address(0);
@@ -200,7 +257,7 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
 
         bytes memory userDataEncoded = abi.encode(EXACT_BPT_IN_FOR_TOKENS_OUT, bptAmount);
 
-        IVault.ExitPoolRequest memory exitRequest = IVault.ExitPoolRequest({
+        IBalancerVault.ExitPoolRequest memory exitRequest = IBalancerVault.ExitPoolRequest({
             assets: assets,
             minAmountsOut: minAmountsOut,
             userData: userDataEncoded,
@@ -213,18 +270,29 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         xyzAmount = XYZ.balanceOf(address(this));
         ethAmount = isWeth ? WETH.balanceOf(address(this)) : address(this).balance;
 
-        if (xyzAmount < minPspAmount || ethAmount < minEthAmount) {
+        if (xyzAmount < minXyzAmount || ethAmount < minEthAmount) {
             revert InsufficientAssetsReceived();
         }
     }
 
-    function _update(address from, address to, uint256 value) internal override(ERC20, ERC20Votes) {
+    /*//////////////////////////////////////////////////////////////
+                          OVERRIDES
+    //////////////////////////////////////////////////////////////*/
+
+    /// @dev Override required by Solidity compiler
+    function _update(address from, address to, uint256 value) internal override(TimeLockedERC20, ERC20Votes) {
         super._update(from, to, value);
     }
 
+    /// @dev Override required by Solidity compiler
     function nonces(address owner) public view virtual override(ERC20Permit, Nonces) returns (uint256) {
         return super.nonces(owner);
     }
 
+    /*//////////////////////////////////////////////////////////////
+                          RECEIVE
+    //////////////////////////////////////////////////////////////*/
+
+    /// @dev To allow the contract to receive ETH
     receive() external payable {}
 }

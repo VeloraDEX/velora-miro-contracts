@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+// Interfaces
+import { IAcrossMessageHandler } from "./IAcrossMessageHandler.sol";
+
+/// @notice Interface for Miro Project Bridge Staking contract
+/// @author Laita Labs
+interface IBridgeStaking is IAcrossMessageHandler {
+    /*//////////////////////////////////////////////////////////////
+                             TYPES
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Struct containing data to track staking process
+    struct Staking {
+        /// @notice Indicates if XYZ token was received for the staking
+        bool xyzReceived;
+        /// @notice Indicates if WETH token was received for the staking
+        bool wethReceived;
+        /// @notice XYZ amount to stake
+        uint256 xyzAmount;
+        /// @notice WETH amount to stake
+        uint256 wethAmount;
+        /// @notice Address to receive the staking seXYZ tokens
+        address beneficiary;
+    }
+
+    /*//////////////////////////////////////////////////////////////
+                             ERRORS
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Operation only allowed for Across's Spoke Pool
+    error NotAcrossSpokePool();
+
+    /// @notice Contract received insufficient amount of tokens to perform staking
+    error InsufficientReceivedAmount();
+
+    /// @notice Trying to withdraw with insufficient token balance
+    error InsufficientUnallocatedBalance();
+
+    /// @notice Trying to stake with invalid token
+    error InvalidStakedToken();
+
+    /// @notice msg.sender is not allowed to perform the operation
+    error UnauthorizedMsgSender();
+
+    /// @notice Trying to stake with has that has already been executed
+    error StakingAlreadyExecuted();
+
+    /// @notice Trying to resque funds of staking that has not started
+    error StakingNotStarted();
+
+    /*//////////////////////////////////////////////////////////////
+                                WITHDRAWAL
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Allows the beneficiary to withdraw any tokens that have
+    ///         already arrived while it's still "PENDING" (i.e., not both tokens arrived).
+    ///         This is useful if bridging is partially complete or stuck,
+    ///         but the beneficiary still wants to claim what arrived.
+    /// @param updatedMessage The same message used in handleV3AcrossMessage
+    function withdrawPendingFundsByBeneficiary(bytes calldata updatedMessage) external;
+
+    /*//////////////////////////////////////////////////////////////
+                                ADMIN
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Allows the owner to "rescue" any tokens that have been received
+    ///         while the transfer is still "PENDING", sending them to the beneficiary
+    /// @param updatedMessage The same message used in handleV3AcrossMessage
+    function rescuePendingFunds(bytes calldata updatedMessage) external;
+
+    /// @notice Withdraws unallocated tokens from the contract
+    /// @dev This function can only be called by the owner
+    /// @param token The ERC20 token to withdraw
+    /// @param to The address to send the withdrawn tokens to
+    /// @return unallocatedAmount Withdrawn amount
+    function withdrawUnallocatedTokens(address token, address to) external returns (uint256 unallocatedAmount);
+
+    /// @notice Pauses staking operations
+    function pause() external;
+
+    /// @notice Unpauses staking operations
+    function unpause() external;
+}

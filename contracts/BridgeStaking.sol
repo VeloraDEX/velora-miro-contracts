@@ -60,15 +60,13 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
 
     /**
      * @param spokePool The address of Across spoke pool
-     * @param xyz The address of token XYZ
-     * @param weth The address of token WETH
+     * @param seXYZ The address of staked XYZ
      */
-    constructor(address spokePool, address xyz, address weth, address _seXYZ) Ownable(msg.sender) {
+    constructor(address spokePool, address seXYZ) Ownable(msg.sender) {
         SPOKE_POOL = spokePool;
-        SE_XYZ = _seXYZ;
-        // todo: consider getting token addresses from SE_XYZ contract
-        XYZ = xyz;
-        WETH = weth;
+        SE_XYZ = seXYZ;
+        XYZ = ISeXYZ(SE_XYZ).XYZ();
+        WETH = ISeXYZ(SE_XYZ).WETH();
     }
 
     modifier onlySpokePool() {

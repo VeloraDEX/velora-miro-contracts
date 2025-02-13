@@ -4,7 +4,7 @@ pragma solidity 0.8.28;
 // Interfaces
 import { IAcrossMessageHandler } from "./IAcrossMessageHandler.sol";
 
-/// @notice Interface for Miro Project Migrator contract
+/// @notice Interface for Miro Project Bridge Staking contract
 /// @author Laita Labs
 interface IBridgeStaking is IAcrossMessageHandler {
     /*//////////////////////////////////////////////////////////////
@@ -51,15 +51,35 @@ interface IBridgeStaking is IAcrossMessageHandler {
     error StakingNotStarted();
 
     /*//////////////////////////////////////////////////////////////
-                              ADMIN
+                                WITHDRAWAL
     //////////////////////////////////////////////////////////////*/
 
-    //    /// @notice Sets bridge configurations for cross-chain stake bridging
-    //    function setBridgeConfigs(BridgeConfig[] calldata _bridgeConfigs) external;
-    //
-    //    /// @notice Pauses migration operations
-    //    function pause() external;
-    //
-    //    /// @notice Unpauses migration operations
-    //    function unpause() external;
+    /// @notice Allows the beneficiary to withdraw any tokens that have
+    ///         already arrived while it's still "PENDING" (i.e., not both tokens arrived).
+    ///         This is useful if bridging is partially complete or stuck,
+    ///         but the beneficiary still wants to claim what arrived.
+    /// @param updatedMessage The same message used in handleV3AcrossMessage
+    function withdrawPendingFundsByBeneficiary(bytes calldata updatedMessage) external;
+
+    /*//////////////////////////////////////////////////////////////
+                                ADMIN
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Allows the owner to "rescue" any tokens that have been received
+    ///         while the transfer is still "PENDING", sending them to the beneficiary
+    /// @param updatedMessage The same message used in handleV3AcrossMessage
+    function rescuePendingFunds(bytes calldata updatedMessage) external;
+
+    /// @notice Withdraws unallocated tokens from the contract
+    /// @dev This function can only be called by the owner
+    /// @param token The ERC20 token to withdraw
+    /// @param to The address to send the withdrawn tokens to
+    /// @return unallocatedAmount Withdrawn amount
+    function withdrawUnallocatedTokens(address token, address to) external returns (uint256 unallocatedAmount);
+
+    /// @notice Pauses staking operations
+    function pause() external;
+
+    /// @notice Unpauses staking operations
+    function unpause() external;
 }

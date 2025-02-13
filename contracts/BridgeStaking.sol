@@ -14,6 +14,9 @@ import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
 
+/// @title Bridge Staking
+/// @notice Contract responsible for staking on destination chain during seXYZ cross-chain bridging
+/// @author Laita Labs
 contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     /*//////////////////////////////////////////////////////////////
                              LIBRARIES
@@ -84,6 +87,10 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         }
         _;
     }
+
+    /*//////////////////////////////////////////////////////////////
+                              STAKING
+    //////////////////////////////////////////////////////////////*/
 
     /// @notice Called by another contract (or system) to handle cross-chain messages.
     ///         The `updatedMessage` encodes (uint256 XYZAmount, uint256 WETHAmount, address beneficiary).
@@ -166,14 +173,11 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         return true;
     }
 
-    /**
-     * @notice Allows the beneficiary to withdraw any tokens that have
-     *         already arrived while it's still "PENDING" (i.e., not both tokens arrived).
-     *         This is useful if bridging is partially complete or stuck,
-     *         but the beneficiary still wants to claim what arrived.
-     *
-     * @param updatedMessage The same message used in handleV3AcrossMessage
-     */
+    /*//////////////////////////////////////////////////////////////
+                                WITHDRAWAL
+    //////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc IBridgeStaking
     function withdrawPendingFundsByBeneficiary(bytes calldata updatedMessage) external {
         bytes32 key = keccak256(updatedMessage);
         Staking storage info = stakingData[key];
@@ -202,12 +206,11 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         }
     }
 
-    /**
-     * @notice Allows the owner to "rescue" any tokens that have been received
-     *         while the transfer is still "PENDING", sending them to the beneficiary.
-     *
-     * @param updatedMessage The same message used in handleV3AcrossMessage
-     */
+    /*//////////////////////////////////////////////////////////////
+                              ADMIN
+    //////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc IBridgeStaking
     function rescuePendingFunds(bytes calldata updatedMessage) external onlyOwner {
         bytes32 key = keccak256(updatedMessage);
         Staking storage info = stakingData[key];
@@ -237,12 +240,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         }
     }
 
-    /**
-     * @notice Withdraws unallocated tokens from the contract.
-     * @dev This function can only be called by the owner.
-     * @param token The ERC20 token to withdraw.
-     * @param to The address to send the withdrawn tokens to.
-     */
+    /// @inheritdoc IBridgeStaking
     function withdrawUnallocatedTokens(address token, address to) external onlyOwner returns (uint256) {
         // Get unallocated token amount
         uint256 unallocatedAmount = token.getBalance() - allocatedTokens[token];
@@ -256,18 +254,12 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         return unallocatedAmount;
     }
 
-    /**
-     * @notice Pauses the contract, preventing any state-changing operations.
-     * @dev Can only be called by the owner when the contract is not paused.
-     */
+    /// @inheritdoc IBridgeStaking
     function pause() external onlyOwner whenNotPaused {
         _pause();
     }
 
-    /**
-     * @notice Unpauses the contract, allowing state-changing operations to resume.
-     * @dev Can only be called by the owner when the contract is paused.
-     */
+    /// @inheritdoc IBridgeStaking
     function unpause() external onlyOwner whenPaused {
         _pause();
     }

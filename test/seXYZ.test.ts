@@ -83,9 +83,7 @@ describe('seXYZ', function () {
       ...weightedPoolCreationParams,
     );
     // Create the pool
-    await weightedPoolFactory.create(...weightedPoolCreationParams, {
-      gasLimit: 8_000_000,
-    });
+    await weightedPoolFactory.create(...weightedPoolCreationParams);
     // Connect address to factory
     const weightedPool = await ethers.getContractAt(
       'IWeightedPool',
@@ -149,10 +147,7 @@ describe('seXYZ', function () {
 
       // Approve and deposit
       await xyz.connect(staker).approve(await seXYZ.getAddress(), xyzToDeposit);
-      await seXYZ.connect(staker).depositXYZAndEth(xyzToDeposit, 1, '0x', {
-        value: ethToDeposit,
-        gasLimit: 8_000_000,
-      });
+      await seXYZ.connect(staker).depositXYZAndEth(xyzToDeposit, 1, '0x');
 
       const xyzBalanceAfter = await xyz.balanceOf(staker);
       const seXYZBalanceAfter = await seXYZ.balanceOf(staker);

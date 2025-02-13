@@ -2,19 +2,19 @@
 pragma solidity 0.8.28;
 
 // Contracts
-import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
-import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
+import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 // Interfaces
-import {IMiroMigrator} from "./interfaces/IMiroMigrator.sol";
-import {IAcrossSpokePool} from "./interfaces/IAcrossSpokePool.sol";
-import {ISeXYZ} from "./interfaces/ISeXYZ.sol";
-import {ISePSP2} from "./interfaces/ISePSP2.sol";
+import { IMiroMigrator } from "./interfaces/IMiroMigrator.sol";
+import { IAcrossSpokePool } from "./interfaces/IAcrossSpokePool.sol";
+import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
+import { ISePSP2 } from "./interfaces/ISePSP2.sol";
 
 // Libraries
-import {SafeTransferLib} from "solady/src/utils/SafeTransferLib.sol";
-import {ERC20UtilsLib} from "./libraries/ERC20UtilsLib.sol";
+import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
+import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
 
 /// @title Miro Migrator contract
 /// @author Laita Labs
@@ -115,11 +115,12 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     }
 
     /// @inheritdoc IMiroMigrator
-    function migratePSPtoSeXYZ(uint256 pspAmount, uint256 wethAmount, uint256 minBptOut, bytes calldata permitData)
-        external
-        payable
-        whenNotPaused
-    {
+    function migratePSPtoSeXYZ(
+        uint256 pspAmount,
+        uint256 wethAmount,
+        uint256 minBptOut,
+        bytes calldata permitData
+    ) external payable whenNotPaused {
         PSP.permit(permitData);
 
         PSP.safeTransferFrom(msg.sender, BURN_ADDR, pspAmount);
@@ -128,7 +129,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             if (msg.value != wethAmount) {
                 revert InsufficientMsgValue();
             }
-            ISeXYZ(SE_XYZ).depositXYZAndEth{value: msg.value}(pspAmount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(pspAmount, minBptOut, "");
         } else {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
             ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, "");
@@ -152,7 +153,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             if (msg.value != wethAmount) {
                 revert InsufficientMsgValue();
             }
-            ISeXYZ(SE_XYZ).depositXYZAndEth{value: msg.value}(sePSP1Amount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(sePSP1Amount, minBptOut, "");
         } else {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
             ISeXYZ(SE_XYZ).depositXYZAndWeth(sePSP1Amount, wethAmount, minBptOut, "");
@@ -162,10 +163,11 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     }
 
     /// @inheritdoc IMiroMigrator
-    function migrateSePSP2toSeXYZ(uint256 sePSP2Amount, uint256 minBptOut, bytes calldata permitData)
-        external
-        whenNotPaused
-    {
+    function migrateSePSP2toSeXYZ(
+        uint256 sePSP2Amount,
+        uint256 minBptOut,
+        bytes calldata permitData
+    ) external whenNotPaused {
         SE_PSP2.permit(permitData);
 
         SE_PSP2.safeTransferFrom(msg.sender, address(this), sePSP2Amount);
@@ -224,8 +226,12 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         (int256 id, uint256 xyzAmount, uint256 wethAmount) = _unstakeSeXYZ(seXYZAmount);
 
         // Create the message hash
-        bytes memory message =
-            abi.encode(id, xyzAmount - xyzBridgeData.relayerFee, wethAmount - wethBridgeData.relayerFee, beneficiary);
+        bytes memory message = abi.encode(
+            id,
+            xyzAmount - xyzBridgeData.relayerFee,
+            wethAmount - wethBridgeData.relayerFee,
+            beneficiary
+        );
 
         // bridge XYZ
         _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);

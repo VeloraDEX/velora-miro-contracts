@@ -2,17 +2,17 @@
 pragma solidity 0.8.28;
 
 // Contracts
-import { AccessControl } from "@openzeppelin/contracts/access/AccessControl.sol";
-import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
-import { ERC20Pausable } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Pausable.sol";
+import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import {ERC20Permit} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
+import {ERC20Pausable} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Pausable.sol";
 
 // Interfaces
-import { ITimeLockedERC20 } from "./interfaces/ITimeLockedERC20.sol";
+import {ITimeLockedERC20} from "./interfaces/ITimeLockedERC20.sol";
 
 // Libraries
-import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
-import { ERC20UtilsLib } from "../libraries/ERC20UtilsLib.sol";
+import {SafeTransferLib} from "solady/src/utils/SafeTransferLib.sol";
+import {ERC20UtilsLib} from "../libraries/ERC20UtilsLib.sol";
 
 /// @title Time Locked ERC20
 /// @author Laita Labs
@@ -198,11 +198,11 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     }
 
     /// @inheritdoc ITimeLockedERC20
-    function findUnlockingIDs(
-        address user,
-        int256 start,
-        uint16 countToCheck
-    ) external view returns (int256[] memory ids) {
+    function findUnlockingIDs(address user, int256 start, uint16 countToCheck)
+        external
+        view
+        returns (int256[] memory ids)
+    {
         int256 nextID = _userVsNextID[user];
 
         if (start >= nextID) return ids;

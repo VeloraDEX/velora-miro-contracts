@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-interface IVault {
+interface IBalancerVault {
     function joinPool(
         bytes32 poolId,
         address sender,

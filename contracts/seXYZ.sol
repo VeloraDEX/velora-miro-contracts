@@ -3,7 +3,7 @@ pragma solidity 0.8.28;
 
 // Interfaces
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import { IVault } from "./interfaces/IVault.sol";
+import { IBalancerVault } from "./interfaces/IBalancerVault.sol";
 import { IWeightedPool } from "./interfaces/IWeightedPool.sol";
 
 // Contracts
@@ -29,7 +29,7 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
     string private constant NAME = "Social Escrowed 20WETH-80XYZ BPT";
     string private constant SYMBOL = "seXYZ";
 
-    IVault public immutable BALANCER_VAULT;
+    IBalancerVault public immutable BALANCER_VAULT;
     address public immutable XYZ;
     address public immutable WETH;
     address public immutable BPT;
@@ -45,7 +45,7 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         uint256 _timeLockDuration,
         uint256 _minTimeLockDuration,
         uint256 _maxTimeLockDuration,
-        IVault balancerVault,
+        IBalancerVault balancerVault,
         address xyz,
         address weth
     ) TimeLockedERC20(NAME, SYMBOL, _asset, _timeLockDuration, _minTimeLockDuration, _maxTimeLockDuration) {
@@ -144,7 +144,7 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
 
         bytes memory userDataEncoded = abi.encode(EXACT_TOKENS_IN_FOR_BPT_OUT, amountsIn, minBptOut);
 
-        IVault.JoinPoolRequest memory joinRequest = IVault.JoinPoolRequest({
+        IVault.JoinPoolRequest memory joinRequest = IBalancerVault.JoinPoolRequest({
             assets: assets,
             maxAmountsIn: amountsIn,
             userData: userDataEncoded,
@@ -194,7 +194,7 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
 
         bytes memory userDataEncoded = abi.encode(EXACT_BPT_IN_FOR_TOKENS_OUT, bptAmount);
 
-        IVault.ExitPoolRequest memory exitRequest = IVault.ExitPoolRequest({
+        IVault.ExitPoolRequest memory exitRequest = IBalancerVault.ExitPoolRequest({
             assets: assets,
             minAmountsOut: minAmountsOut,
             userData: userDataEncoded,

@@ -178,9 +178,6 @@ describe('MiroMigrator', function () {
     // Deploy Migrator
     const miroMigrator = await ethers.deployContract('MiroMigrator', [
       [], // bridge configs
-      pspAddress,
-      await xyz.getAddress(),
-      wethAddress,
       sePspAddress,
       sePsp2Address,
       await seXYZ.getAddress(),

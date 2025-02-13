@@ -144,7 +144,7 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
 
         bytes memory userDataEncoded = abi.encode(EXACT_TOKENS_IN_FOR_BPT_OUT, amountsIn, minBptOut);
 
-        IVault.JoinPoolRequest memory joinRequest = IBalancerVault.JoinPoolRequest({
+        IBalancerVault.JoinPoolRequest memory joinRequest = IBalancerVault.JoinPoolRequest({
             assets: assets,
             maxAmountsIn: amountsIn,
             userData: userDataEncoded,
@@ -194,7 +194,7 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
 
         bytes memory userDataEncoded = abi.encode(EXACT_BPT_IN_FOR_TOKENS_OUT, bptAmount);
 
-        IVault.ExitPoolRequest memory exitRequest = IBalancerVault.ExitPoolRequest({
+        IBalancerVault.ExitPoolRequest memory exitRequest = IBalancerVault.ExitPoolRequest({
             assets: assets,
             minAmountsOut: minAmountsOut,
             userData: userDataEncoded,

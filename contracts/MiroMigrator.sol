@@ -1,66 +1,76 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-// Interfaces
-import { IAcrossSpokePool } from "./interfaces/IAcrossSpokePool.sol";
-import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
-import { ISePSP2 } from "./interfaces/ISePSP2.sol";
-
 // Contracts
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+// Interfaces
+import { IMiroMigrator } from "./interfaces/IMiroMigrator.sol";
+import { IAcrossSpokePool } from "./interfaces/IAcrossSpokePool.sol";
+import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
+import { ISePSP2 } from "./interfaces/ISePSP2.sol";
+
 // Libraries
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
 
-contract MiroMigrator is Ownable, Pausable {
+/// @title Miro Migrator contract
+/// @author Laita Labs
+/// @notice Migrator for Miro project.
+///         Allows to migrate from legacy PSP staking, including sePSP1 and sePSP2
+contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /*//////////////////////////////////////////////////////////////
-                   LIBRARIES
+                              LIBRARIES
     //////////////////////////////////////////////////////////////*/
 
     using SafeTransferLib for address;
     using ERC20UtilsLib for address;
 
-    error InsufficientMsgValue();
-    error InvalidDestinationChainId();
+    /*//////////////////////////////////////////////////////////////
+                              CONSTANTS
+    //////////////////////////////////////////////////////////////*/
 
+    /// @notice PSP token address
     address public immutable PSP;
+
+    /// @notice XYZ token address
     address public immutable XYZ;
+
+    /// @notice WETH token address
     address public immutable WETH;
 
+    /// @notice Address to send burned tokens to
     address private constant BURN_ADDR = 0x000000000000000000000000000000000000dEaD;
 
+    /// @notice seXYZ staked token address
     address public immutable SE_XYZ;
+
+    /// @notice sePSP1 staked token address
     address public immutable SE_PSP1;
+
+    /// @notice sePSP2 staked token address
     address public immutable SE_PSP2;
 
+    /// @notice Across protocol's Spoke Pool address
     IAcrossSpokePool public immutable SPOKE_POOL;
 
-    struct BridgeConfig {
-        address xyz;
-        address weth;
-        address bridgeStaking;
-        uint256 destChainId;
-    }
-
-    struct BridgeData {
-        /// @dev The fee charged by the relayer for this transaction
-        uint256 relayerFee;
-        /// @dev The address of the relayer that has exclusive rights to process this transaction
-        address exclusiveRelayer;
-        /// @dev The timestamp when the quote was provided
-        uint32 quoteTimestamp;
-        /// @dev The deadline by which the transaction must be filled
-        uint32 fillDeadline;
-        /// @dev The deadline until which the relayer has exclusive rights to process the transaction
-        uint32 exclusivityDeadline;
-    }
-
-    // chainid -> BridgeConfig
+    /// @notice Mapping for configured destination chain ids for cross-chain bridging
     mapping(uint256 chainId => BridgeConfig config) public bridgeConfigs;
 
+    /*//////////////////////////////////////////////////////////////
+                            CONSTRUCTOR
+    //////////////////////////////////////////////////////////////*/
+
+    /// @param _bridgeConfigs Configuration for destination chain ids for cross-chain bridging
+    /// @param psp PSP token address
+    /// @param xyz XYZ token address
+    /// @param weth WETH token address
+    /// @param sePSP1 sePSP1 staked token address
+    /// @param sePSP2 sePSP2 staked token address
+    /// @param seXYZ seXYZ staked token address
+    /// @param spokePool Across protocol's Spoke Pool address
     constructor(
         BridgeConfig[] memory _bridgeConfigs,
         address psp,
@@ -90,16 +100,9 @@ contract MiroMigrator is Ownable, Pausable {
         WETH.safeApprove(address(SE_XYZ), type(uint256).max);
     }
 
-    function setBridgeConfigs(BridgeConfig[] calldata _bridgeConfigs) external onlyOwner {
-        for (uint256 i = 0; i < _bridgeConfigs.length; i++) {
-            bridgeConfigs[_bridgeConfigs[i].destChainId] = _bridgeConfigs[i];
-        }
-    }
-
-    // Used as a safeguard in case an issue is found on the contract
-    function reClaimXYZ(address to) external onlyOwner {
-        XYZ.safeTransfer(to, XYZ.getBalance());
-    }
+    /*//////////////////////////////////////////////////////////////
+                          MIGRATE
+    //////////////////////////////////////////////////////////////*/
 
     function migratePSPtoXYZ(uint256 pspAmount, bytes calldata permitData) external whenNotPaused {
         PSP.permit(permitData);
@@ -108,7 +111,6 @@ contract MiroMigrator is Ownable, Pausable {
         XYZ.safeTransfer(msg.sender, pspAmount);
     }
 
-    // We just burn sePSP1 without worrying about unstaking it since it's a 1:1 XYZ
     function migrateSePSP1toXYZ(uint256 sePSP1Amount, bytes calldata permitData) external whenNotPaused {
         SE_PSP1.permit(permitData);
 
@@ -198,24 +200,9 @@ contract MiroMigrator is Ownable, Pausable {
         SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
-    function _unstakeSeXYZ(uint256 seXYZAmount) internal returns (int256, uint256, uint256) {
-        SE_XYZ.safeTransferFrom(msg.sender, address(this), seXYZAmount);
-
-        // the following withdraw request will have this id
-        int256 withdrawRequestId = ISeXYZ(SE_XYZ).userVsNextID(address(this));
-
-        //Unstake seXYZ
-        ISeXYZ(SE_XYZ).requestWithdraw(seXYZAmount);
-
-        //withdraw seXYZ -> XYZ + WETH
-        ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
-
-        // just withdrawn
-        uint256 wethAmount = WETH.getBalance();
-        uint256 xyzAmount = XYZ.getBalance();
-
-        return (withdrawRequestId, xyzAmount, wethAmount);
-    }
+    /*//////////////////////////////////////////////////////////////
+                            BRIDGE
+    //////////////////////////////////////////////////////////////*/
 
     function migrateSeXYZAndBridge(
         uint256 seXYZAmount,
@@ -236,11 +223,7 @@ contract MiroMigrator is Ownable, Pausable {
 
         SE_XYZ.permit(permitData);
 
-        // XYZ to PSP is 1:1
         (int256 id, uint256 xyzAmount, uint256 wethAmount) = _unstakeSeXYZ(seXYZAmount);
-
-        // BURN XYZ
-        // XYZ.safeTransfer(BURN_ADDR, xyzAmount);
 
         // Create the message hash
         bytes memory message = abi.encode(
@@ -254,6 +237,55 @@ contract MiroMigrator is Ownable, Pausable {
         _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);
         // bridge WETH
         _bridgeAcross(wethAmount, true, destChainId, wethBridgeData, message);
+    }
+
+    /*//////////////////////////////////////////////////////////////
+                                RECLAIM
+    //////////////////////////////////////////////////////////////*/
+
+    function reClaimXYZ(address to) external onlyOwner {
+        XYZ.safeTransfer(to, XYZ.getBalance());
+    }
+
+    /*//////////////////////////////////////////////////////////////
+                            ADMIN
+    //////////////////////////////////////////////////////////////*/
+
+    function setBridgeConfigs(BridgeConfig[] calldata _bridgeConfigs) external onlyOwner {
+        for (uint256 i = 0; i < _bridgeConfigs.length; i++) {
+            bridgeConfigs[_bridgeConfigs[i].destChainId] = _bridgeConfigs[i];
+        }
+    }
+
+    function pause() external onlyOwner {
+        _pause();
+    }
+
+    function unpause() external onlyOwner {
+        _pause();
+    }
+
+    /*//////////////////////////////////////////////////////////////
+                            INTERNAL
+    //////////////////////////////////////////////////////////////*/
+
+    function _unstakeSeXYZ(uint256 seXYZAmount) internal returns (int256, uint256, uint256) {
+        SE_XYZ.safeTransferFrom(msg.sender, address(this), seXYZAmount);
+
+        // the following withdraw request will have this id
+        int256 withdrawRequestId = ISeXYZ(SE_XYZ).userVsNextID(address(this));
+
+        //Unstake seXYZ
+        ISeXYZ(SE_XYZ).requestWithdraw(seXYZAmount);
+
+        //withdraw seXYZ -> XYZ + WETH
+        ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
+
+        // just withdrawn
+        uint256 wethAmount = WETH.getBalance();
+        uint256 xyzAmount = XYZ.getBalance();
+
+        return (withdrawRequestId, xyzAmount, wethAmount);
     }
 
     function _bridgeAcross(
@@ -283,13 +315,5 @@ contract MiroMigrator is Ownable, Pausable {
             bridgeData.exclusivityDeadline,
             message
         );
-    }
-
-    function pause() external onlyOwner {
-        _pause();
-    }
-
-    function unpause() external onlyOwner {
-        _pause();
     }
 }

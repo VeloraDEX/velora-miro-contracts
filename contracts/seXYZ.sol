@@ -5,7 +5,6 @@ pragma solidity 0.8.28;
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { IVault } from "./interfaces/IVault.sol";
 import { IWeightedPool } from "./interfaces/IWeightedPool.sol";
-//import { ISeXYZ.sol } from "./interfaces/ISeXYZ.sol.sol"; // todo: use the interface
 
 // Contracts
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
@@ -82,10 +81,6 @@ contract SeXYZ is ERC20Votes, TimeLockedERC20 {
         uint256 bptAmount = _joinPool(xyzAmount, wethAmount, minBptOut, true);
 
         _deposit(bptAmount);
-        // TODO: accept beneficiary and send with mint
-        // _mint(msg.sender, bptAmount);
-
-        //  return bptAmount here
     }
 
     function withdrawXYZAndEth(int256 id, uint256 minXYZAmount, uint256 minEthAmount) external {

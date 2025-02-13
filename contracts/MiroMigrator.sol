@@ -101,9 +101,10 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     }
 
     /*//////////////////////////////////////////////////////////////
-                          MIGRATE
+                              MIGRATE
     //////////////////////////////////////////////////////////////*/
 
+    /// @inheritdoc IMiroMigrator
     function migratePSPtoXYZ(uint256 pspAmount, bytes calldata permitData) external whenNotPaused {
         PSP.permit(permitData);
 
@@ -111,6 +112,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         XYZ.safeTransfer(msg.sender, pspAmount);
     }
 
+    /// @inheritdoc IMiroMigrator
     function migrateSePSP1toXYZ(uint256 sePSP1Amount, bytes calldata permitData) external whenNotPaused {
         SE_PSP1.permit(permitData);
 
@@ -118,6 +120,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         XYZ.safeTransfer(msg.sender, sePSP1Amount);
     }
 
+    /// @inheritdoc IMiroMigrator
     function migratePSPtoSeXYZ(
         uint256 pspAmount,
         uint256 wethAmount,
@@ -141,6 +144,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
+    /// @inheritdoc IMiroMigrator
     function migrateSePSP1toSeXYZ(
         uint256 sePSP1Amount,
         uint256 wethAmount,
@@ -164,6 +168,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
+    /// @inheritdoc IMiroMigrator
     function migrateSePSP2toSeXYZ(
         uint256 sePSP2Amount,
         uint256 minBptOut,
@@ -204,6 +209,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
                             BRIDGE
     //////////////////////////////////////////////////////////////*/
 
+    /// @inheritdoc IMiroMigrator
     function migrateSeXYZAndBridge(
         uint256 seXYZAmount,
         uint256 destChainId,
@@ -243,24 +249,28 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
                                 RECLAIM
     //////////////////////////////////////////////////////////////*/
 
+    /// @inheritdoc IMiroMigrator
     function reClaimXYZ(address to) external onlyOwner {
         XYZ.safeTransfer(to, XYZ.getBalance());
     }
 
     /*//////////////////////////////////////////////////////////////
-                            ADMIN
+                                ADMIN
     //////////////////////////////////////////////////////////////*/
 
+    /// @inheritdoc IMiroMigrator
     function setBridgeConfigs(BridgeConfig[] calldata _bridgeConfigs) external onlyOwner {
         for (uint256 i = 0; i < _bridgeConfigs.length; i++) {
             bridgeConfigs[_bridgeConfigs[i].destChainId] = _bridgeConfigs[i];
         }
     }
 
+    /// @inheritdoc IMiroMigrator
     function pause() external onlyOwner {
         _pause();
     }
 
+    /// @inheritdoc IMiroMigrator
     function unpause() external onlyOwner {
         _pause();
     }
@@ -269,6 +279,9 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
                             INTERNAL
     //////////////////////////////////////////////////////////////*/
 
+    /// @notice Internal function to unstake seXYZ during cross-chain bridging
+    /// @param seXYZAmount seXYZ amount to unstake
+    /// @return (withdrawRequestId, xyzAmount, wethAmount) Withdrawal request id with received XYZ and WETH amounts
     function _unstakeSeXYZ(uint256 seXYZAmount) internal returns (int256, uint256, uint256) {
         SE_XYZ.safeTransferFrom(msg.sender, address(this), seXYZAmount);
 
@@ -288,6 +301,12 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         return (withdrawRequestId, xyzAmount, wethAmount);
     }
 
+    /// @notice Internal function to deposit funds to Across Spoke Pool during cross-chain bridging
+    /// @param amount Token amount to deposit
+    /// @param isWeth Indicates if deposited token is WETH or XYZ
+    /// @param destChainId Destination chain id for the deposit
+    /// @param bridgeData Struct containing data for performing cross-chain bridging
+    /// @param message Encoded data for BridgeStaking contract
     function _bridgeAcross(
         uint256 amount,
         bool isWeth,

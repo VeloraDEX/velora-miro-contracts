@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// @title Interface for sePSP2 Staking Token
 interface ISePSP2 is IERC20 {
     /*//////////////////////////////////////////////////////////////
                               VIEW
     //////////////////////////////////////////////////////////////*/
+
+    /// @notice PSP token address
+    function PSP() external view returns (address);
+
+    /// @notice WETH token address
+    function WETH() external view returns (address);
 
     /// @notice Mapping to index user's withdrawal request ids. Meant to only be incremented by 1 for each new request
     function userVsNextID(address owner) external returns (int256);
@@ -27,12 +33,8 @@ interface ISePSP2 is IERC20 {
     /// @param wethAmount WETH token amount to deposit
     /// @param minBptOut Minimum liquidity tokens to receive
     /// @param pspPermit Optional PSP encoded permit data
-    function depositPSPAndWeth(
-        uint256 pspAmount,
-        uint256 wethAmount,
-        uint256 minBptOut,
-        bytes memory pspPermit
-    ) external;
+    function depositPSPAndWeth(uint256 pspAmount, uint256 wethAmount, uint256 minBptOut, bytes memory pspPermit)
+        external;
 
     /*//////////////////////////////////////////////////////////////
                          WITHDRAW

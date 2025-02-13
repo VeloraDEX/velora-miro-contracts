@@ -5,7 +5,6 @@ pragma solidity 0.8.28;
 import { ITimeLockedERC20 } from "../interfaces/ITimeLockedERC20.sol";
 
 // Contracts
-import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { AccessControl } from "@openzeppelin/contracts/access/AccessControl.sol";
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import { ERC20Pausable } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Pausable.sol";
@@ -14,7 +13,7 @@ import { ERC20Pausable } from "@openzeppelin/contracts/token/ERC20/extensions/ER
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "../libraries/ERC20UtilsLib.sol";
 
-contract TimeLockedERC20 is ITimeLockedERC20, ERC20, ERC20Permit, ERC20Pausable, AccessControl {
+contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, AccessControl {
     /*//////////////////////////////////////////////////////////////
                              LIBRARIES
     //////////////////////////////////////////////////////////////*/

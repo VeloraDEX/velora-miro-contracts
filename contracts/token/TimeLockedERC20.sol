@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-// Interfaces
-import { ITimeLockedERC20 } from "../interfaces/ITimeLockedERC20.sol";
-
 // Contracts
 import { AccessControl } from "@openzeppelin/contracts/access/AccessControl.sol";
 import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import { ERC20Pausable } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Pausable.sol";
 
+// Interfaces
+import { ITimeLockedERC20 } from "../interfaces/ITimeLockedERC20.sol";
+
 // Libraries
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "../libraries/ERC20UtilsLib.sol";
 
+/// @title Time Locked ERC20
+/// @author Laita Labs
+/// @notice ERC20 extension that allows time locking tokens for a certain periods of time.
 contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, AccessControl {
     /*//////////////////////////////////////////////////////////////
                              LIBRARIES
@@ -23,111 +26,153 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     using ERC20UtilsLib for address;
 
     /*//////////////////////////////////////////////////////////////
-                           VARIABLES
+                            CONSTANTS
     //////////////////////////////////////////////////////////////*/
 
+    /// @notice Role which can bypass timelock during asset tokens withdrawal
     bytes32 public constant MIGRATOR_ROLE = keccak256("MIGRATOR_ROLE");
 
+    /// @notice Asset ERC20 token to lock
     address public immutable ASSET;
 
-    uint256 public timeLockDuration;
-
+    /// @notice Minimum asset tokens lock duration in seconds
     uint256 public immutable MIN_TIME_LOCK_DURATION;
+
+    /// @notice Maximum asset tokens lock duration in seconds
     uint256 public immutable MAX_TIME_LOCK_DURATION;
 
+    /*//////////////////////////////////////////////////////////////
+                            VARIABLES
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Asset tokens lock duration in seconds. Can be adjusted by admin
+    uint256 public timeLockDuration;
+
+    /// @notice Total amount of asset tokens currently in `UNLOCKING` state
     uint256 public unlockingAssets;
 
+    /// @notice Mapping to store user withdrawal requests by id
     mapping(address user => mapping(int256 id => WithdrawalRequest)) public userVsWithdrawals;
 
+    /// @notice Mapping to index user's withdrawal request ids. Meant to only be incremented by 1 for each new request
     mapping(address user => int256 netxID) public userVsNextID;
 
     /*//////////////////////////////////////////////////////////////
                           CONSTRUCTOR
     //////////////////////////////////////////////////////////////*/
 
+    /// @param name Token name
+    /// @param symbol Token symbol
+    /// @param asset Asset token to lock
+    /// @param _timeLockDuration Lock duration for token deposits in seconds
+    /// @param minTimeLockDuration Minimum lock duration for token deposits
+    /// @param maxTimeLockDuration Maximum lock duration for token deposits
     constructor(
         string memory name,
         string memory symbol,
-        address _asset,
+        address asset,
         uint256 _timeLockDuration,
-        uint256 _minTimeLockDuration,
-        uint256 _maxTimeLockDuration
+        uint256 minTimeLockDuration,
+        uint256 maxTimeLockDuration
     ) ERC20Permit(name) ERC20(name, symbol) {
-        if (_timeLockDuration < _minTimeLockDuration || _timeLockDuration > _maxTimeLockDuration) {
+        if (_timeLockDuration < minTimeLockDuration || _timeLockDuration > maxTimeLockDuration) {
             revert TimelockOutOfRange(_timeLockDuration);
         }
 
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
 
-        ASSET = _asset;
+        ASSET = asset;
         timeLockDuration = _timeLockDuration;
-        MIN_TIME_LOCK_DURATION = _minTimeLockDuration;
-        MAX_TIME_LOCK_DURATION = _maxTimeLockDuration;
+        MIN_TIME_LOCK_DURATION = minTimeLockDuration;
+        MAX_TIME_LOCK_DURATION = maxTimeLockDuration;
     }
 
     /*//////////////////////////////////////////////////////////////
-                             EXTERNAL
+                             DEPOSIT
     //////////////////////////////////////////////////////////////*/
 
-    function deposit(uint256 _assetAmount) external {
-        ASSET.safeTransferFrom(msg.sender, address(this), _assetAmount);
+    /// @inheritdoc ITimeLockedERC20
+    function deposit(uint256 amount) external {
+        ASSET.safeTransferFrom(msg.sender, address(this), amount);
 
-        _deposit(_assetAmount);
+        _deposit(amount);
     }
 
-    function depositWithPermit(uint256 _assetAmount, bytes calldata permit) external {
+    /// @inheritdoc ITimeLockedERC20
+    function depositWithPermit(uint256 amount, bytes calldata permit) external {
         ASSET.permit(permit);
 
-        ASSET.safeTransferFrom(msg.sender, address(this), _assetAmount);
+        ASSET.safeTransferFrom(msg.sender, address(this), amount);
 
-        _deposit(_assetAmount);
+        _deposit(amount);
     }
 
-    function requestWithdraw(uint256 _unlockingAmount) external {
+    /*//////////////////////////////////////////////////////////////
+                         WITHDRAW REQUEST
+    //////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc ITimeLockedERC20
+    function requestWithdraw(uint256 amount) external {
         int256 id = userVsNextID[msg.sender]++;
 
-        _burn(msg.sender, _unlockingAmount);
+        _burn(msg.sender, amount);
 
         WithdrawalRequest storage request = userVsWithdrawals[msg.sender][id];
 
-        request.amount = _unlockingAmount;
+        request.amount = amount;
         request.releaseTime = block.timestamp + timeLockDuration;
         request.status = WithdrawStatus.UNLOCKING;
 
-        unlockingAssets += _unlockingAmount;
+        unlockingAssets += amount;
 
-        emit RequestedUnlocking(id, msg.sender, _unlockingAmount);
+        emit RequestedUnlocking(id, msg.sender, amount);
     }
 
-    function withdraw(int256 id) public {
-        uint256 _assetAmount = _withdraw(id);
-        ASSET.safeTransfer(msg.sender, _assetAmount);
-    }
-
-    function withdrawMultiple(int256[] calldata ids) external {
-        for (uint256 i = 0; i < ids.length; i++) {
-            withdraw(ids[i]);
-        }
-    }
-
+    /// @inheritdoc ITimeLockedERC20
     function cancelWithdrawalRequest(int256 id) external {
         _cancelWithdrawalRequest(id);
     }
 
+    /// @inheritdoc ITimeLockedERC20
     function cancelMultipleWithdrawalRequests(int256[] calldata ids) external {
         for (uint256 i = 0; i < ids.length; i++) {
             _cancelWithdrawalRequest(ids[i]);
         }
     }
 
+    /*//////////////////////////////////////////////////////////////
+                             WITHDRAW
+    //////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc ITimeLockedERC20
+    function withdraw(int256 id) external {
+        uint256 amount = _withdraw(id);
+        ASSET.safeTransfer(msg.sender, amount);
+    }
+
+    /// @inheritdoc ITimeLockedERC20
+    function withdrawMultiple(int256[] calldata ids) external {
+        for (uint256 i = 0; i < ids.length; i++) {
+            uint256 amount = _withdraw(ids[i]);
+            ASSET.safeTransfer(msg.sender, amount);
+        }
+    }
+
+    /*//////////////////////////////////////////////////////////////
+                              ADMIN
+    //////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc ITimeLockedERC20
     function pause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _pause();
     }
 
+    /// @inheritdoc ITimeLockedERC20
     function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) {
         _unpause();
     }
 
+    /// @inheritdoc ITimeLockedERC20
     function changeTimeLock(uint256 newTimeLockDuration) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (newTimeLockDuration < MIN_TIME_LOCK_DURATION || newTimeLockDuration > MAX_TIME_LOCK_DURATION) {
             revert TimelockOutOfRange(newTimeLockDuration);
@@ -138,8 +183,11 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
         timeLockDuration = newTimeLockDuration;
     }
 
-    // This is for use off chain, it finds any locked IDs in the specified range
-    // If start is negative, starts looking that many entries back from the end
+    /*//////////////////////////////////////////////////////////////
+                            VIEW HELPERS
+    //////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc ITimeLockedERC20
     function findUnlockingIDs(
         address user,
         int256 start,
@@ -175,15 +223,21 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     }
 
     /*//////////////////////////////////////////////////////////////
-                           INTERNAL
+                              INTERNAL
     //////////////////////////////////////////////////////////////*/
 
-    function _deposit(uint256 _assetAmount) internal {
-        _mint(msg.sender, _assetAmount);
+    /// @notice Internal function which is used during deposit. Mints given amount and emits `Deposited` event
+    /// @param amount Amount of tokens to mint
+    function _deposit(uint256 amount) internal {
+        _mint(msg.sender, amount);
 
-        emit Deposited(msg.sender, _assetAmount);
+        emit Deposited(msg.sender, amount);
     }
 
+    /// @notice Internal function which is used during withdrawal.
+    ///         Checks if given withdrawal request can be withdrawn and emits `Withdraw` event
+    /// @param id The id of withdrawal request
+    /// @return amount Amount of asset tokens to withdraw
     function _withdraw(int256 id) internal returns (uint256) {
         if (id < 0) {
             revert InvalidWithdrawalRequestId(id);
@@ -204,15 +258,18 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
         request.status = WithdrawStatus.RELEASED;
 
-        uint256 _assetAmount = request.amount;
+        uint256 amount = request.amount;
 
-        unlockingAssets -= _assetAmount;
+        unlockingAssets -= amount;
 
-        emit Withdraw(id, msg.sender, _assetAmount);
+        emit Withdraw(id, msg.sender, amount);
 
-        return _assetAmount;
+        return amount;
     }
 
+    /// @notice Internal function which is used during withdrawal cancellation.
+    ///         Checks if given withdrawal request can be cancelled and emits `CancelledWithdrawalRequest` event
+    /// @param id The id of withdrawal request
     function _cancelWithdrawalRequest(int256 id) internal {
         if (id < 0) {
             revert InvalidWithdrawalRequestId(id);
@@ -225,15 +282,16 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
         request.status = WithdrawStatus.CANCELLED;
 
-        uint256 _assetAmount = request.amount;
+        uint256 amount = request.amount;
 
-        _mint(msg.sender, _assetAmount);
+        _mint(msg.sender, amount);
 
-        unlockingAssets -= _assetAmount;
+        unlockingAssets -= amount;
 
-        emit CancelledWithdrawalRequest(id, msg.sender, _assetAmount);
+        emit CancelledWithdrawalRequest(id, msg.sender, amount);
     }
 
+    /// @dev Enforced override
     function _update(address from, address to, uint256 value) internal virtual override(ERC20, ERC20Pausable) {
         super._update(from, to, value);
     }

@@ -16,7 +16,7 @@ import { ERC20UtilsLib } from "../libraries/ERC20UtilsLib.sol";
 
 /// @title Time Locked ERC20
 /// @author Laita Labs
-/// @notice ERC20 extension that allows time locking tokens for a certain periods of time.
+/// @notice ERC20 extension that allows time locking tokens for a certain periods of time
 contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, AccessControl {
     /*//////////////////////////////////////////////////////////////
                              LIBRARIES

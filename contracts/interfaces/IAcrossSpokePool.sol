@@ -4,7 +4,7 @@ pragma solidity 0.8.28;
 /// @notice Interface for Across SpokePool contracts to perform bridge
 interface IAcrossSpokePool {
     /*//////////////////////////////////////////////////////////////
-                                EXTERNAL
+                                DEPOSIT
     //////////////////////////////////////////////////////////////*/
 
     /// @notice Deposits tokens into the pool

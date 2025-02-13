@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-// Interfaces
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import { IBalancerVault } from "./interfaces/IBalancerVault.sol";
-import { IWeightedPool } from "./interfaces/IWeightedPool.sol";
-
 // Contracts
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import { ERC20Votes } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
 import { TimeLockedERC20 } from "./token/TimeLockedERC20.sol";
 import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
+
+// Interfaces
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { IBalancerVault } from "./interfaces/IBalancerVault.sol";
+import { IWeightedPool } from "./interfaces/IWeightedPool.sol";
 
 // Libraries
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";

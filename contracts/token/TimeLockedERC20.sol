@@ -8,7 +8,7 @@ import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC2
 import { ERC20Pausable } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Pausable.sol";
 
 // Interfaces
-import { ITimeLockedERC20 } from "../interfaces/ITimeLockedERC20.sol";
+import { ITimeLockedERC20 } from "./interfaces/ITimeLockedERC20.sol";
 
 // Libraries
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
@@ -52,10 +52,10 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     uint256 public unlockingAssets;
 
     /// @notice Mapping to store user withdrawal requests by id
-    mapping(address user => mapping(int256 id => WithdrawalRequest)) public userVsWithdrawals;
+    mapping(address user => mapping(int256 id => WithdrawalRequest)) private _userVsWithdrawals;
 
     /// @notice Mapping to index user's withdrawal request ids. Meant to only be incremented by 1 for each new request
-    mapping(address user => int256 netxID) public userVsNextID;
+    mapping(address user => int256 netxID) private _userVsNextID;
 
     /*//////////////////////////////////////////////////////////////
                           CONSTRUCTOR
@@ -113,11 +113,11 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
     /// @inheritdoc ITimeLockedERC20
     function requestWithdraw(uint256 amount) external {
-        int256 id = userVsNextID[msg.sender]++;
+        int256 id = _userVsNextID[msg.sender]++;
 
         _burn(msg.sender, amount);
 
-        WithdrawalRequest storage request = userVsWithdrawals[msg.sender][id];
+        WithdrawalRequest storage request = _userVsWithdrawals[msg.sender][id];
 
         request.amount = amount;
         request.releaseTime = block.timestamp + timeLockDuration;
@@ -187,13 +187,23 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
                             VIEW HELPERS
     //////////////////////////////////////////////////////////////*/
 
+    /// @notice Getter for _userVsNextID
+    function userVsNextID(address user) external view returns (int256) {
+        return _userVsNextID[user];
+    }
+
+    /// @notice Getter for _userVsWithdrawals
+    function userVsWithdrawals(address user, int256 id) external view returns (WithdrawalRequest memory) {
+        return _userVsWithdrawals[user][id];
+    }
+
     /// @inheritdoc ITimeLockedERC20
     function findUnlockingIDs(
         address user,
         int256 start,
         uint16 countToCheck
     ) external view returns (int256[] memory ids) {
-        int256 nextID = userVsNextID[user];
+        int256 nextID = _userVsNextID[user];
 
         if (start >= nextID) return ids;
         if (start < 0) start += nextID;
@@ -202,7 +212,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
         if (end > nextID) end = nextID;
         if (start < 0) start = 0;
 
-        mapping(int256 => WithdrawalRequest) storage withdrawals = userVsWithdrawals[user];
+        mapping(int256 => WithdrawalRequest) storage withdrawals = _userVsWithdrawals[user];
 
         ids = new int256[](uint256(end - start));
         uint256 length = 0;
@@ -243,7 +253,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
             revert InvalidWithdrawalRequestId(id);
         }
 
-        WithdrawalRequest storage request = userVsWithdrawals[msg.sender][id];
+        WithdrawalRequest storage request = _userVsWithdrawals[msg.sender][id];
 
         if (request.status != WithdrawStatus.UNLOCKING) {
             revert CannotWithdraw(id);
@@ -275,7 +285,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
             revert InvalidWithdrawalRequestId(id);
         }
 
-        WithdrawalRequest storage request = userVsWithdrawals[msg.sender][id];
+        WithdrawalRequest storage request = _userVsWithdrawals[msg.sender][id];
         if (request.status != WithdrawStatus.UNLOCKING) {
             revert CannotCancelWithdrawalRequest(id);
         }

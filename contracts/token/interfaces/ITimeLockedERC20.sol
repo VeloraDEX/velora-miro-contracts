@@ -2,6 +2,7 @@
 pragma solidity 0.8.28;
 
 /// @title TimeLocked ERC20 Interface
+/// @author Laita Labs
 /// @notice Interface for the TimeLocked ERC20, which allows time locking erc20 tokens
 interface ITimeLockedERC20 {
     /*//////////////////////////////////////////////////////////////
@@ -34,21 +35,67 @@ interface ITimeLockedERC20 {
                               ERRORS
     //////////////////////////////////////////////////////////////*/
 
+    /// @notice Time lock is out of set limits
     error TimelockOutOfRange(uint256 attemptedTimelockDuration);
+
+    /// @notice Trying to cancel request which is not pending
     error CannotCancelWithdrawalRequest(int256 reqId);
+
+    /// @notice Trying to withdraw request which is not pending
     error CannotWithdraw(int256 reqId);
+
+    /// @notice Trying to withdraw request before time lock duration passes
     error CannotWithdrawYet(int256 reqId);
+
+    /// @notice Request id is not valid
     error InvalidWithdrawalRequestId(int256 reqId);
 
     /*//////////////////////////////////////////////////////////////
                               EVENTS
     //////////////////////////////////////////////////////////////*/
 
+    /// @notice Time lock duration has been changed
     event TimeLockChanged(uint256 oldTimeLock, uint256 newTimeLock);
+
+    /// @notice Withdraw has been requested
     event RequestedUnlocking(int256 indexed id, address indexed user, uint256 amount);
+
+    /// @notice Locked tokens has been released
     event Withdraw(int256 indexed id, address indexed user, uint256 amount);
+
+    /// @notice Tokens has been locked
     event Deposited(address indexed user, uint256 amount);
+
+    /// @notice Withdrawal request has been cancelled
     event CancelledWithdrawalRequest(int256 indexed id, address indexed user, uint256 amount);
+
+    /*//////////////////////////////////////////////////////////////
+                              VIEW
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Role which can bypass timelock during asset tokens withdrawal
+    function MIGRATOR_ROLE() external view returns (bytes32);
+
+    /// @notice Asset ERC20 token to lock
+    function ASSET() external view returns (address);
+
+    /// @notice Minimum asset tokens lock duration in seconds
+    function MIN_TIME_LOCK_DURATION() external view returns (uint256);
+
+    /// @notice Maximum asset tokens lock duration in seconds
+    function MAX_TIME_LOCK_DURATION() external view returns (uint256);
+
+    /// @notice Asset tokens lock duration in seconds. Can be adjusted by admin
+    function timeLockDuration() external view returns (uint256);
+
+    /// @notice Total amount of asset tokens currently in `UNLOCKING` state
+    function unlockingAssets() external view returns (uint256);
+
+    /// @notice Mapping to store user withdrawal requests by id
+    function userVsWithdrawals(address user, int256 id) external view returns (WithdrawalRequest memory);
+
+    /// @notice Mapping to index user's withdrawal request ids. Meant to only be incremented by 1 for each new request
+    function userVsNextID(address user) external view returns (int256);
 
     /*//////////////////////////////////////////////////////////////
                               DEPOSIT

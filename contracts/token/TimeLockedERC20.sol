@@ -6,6 +6,7 @@ import { ITimeLockedERC20 } from "../interfaces/ITimeLockedERC20.sol";
 
 // Contracts
 import { AccessControl } from "@openzeppelin/contracts/access/AccessControl.sol";
+import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import { ERC20Pausable } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Pausable.sol";
 
@@ -27,18 +28,18 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
     bytes32 public constant MIGRATOR_ROLE = keccak256("MIGRATOR_ROLE");
 
-    address public immutable asset;
+    address public immutable ASSET;
 
     uint256 public timeLockDuration;
 
-    uint256 public immutable minTimeLockDuration;
-    uint256 public immutable maxTimeLockDuration;
+    uint256 public immutable MIN_TIME_LOCK_DURATION;
+    uint256 public immutable MAX_TIME_LOCK_DURATION;
 
     uint256 public unlockingAssets;
 
-    mapping(address => mapping(int256 => WithdrawalRequest)) public userVsWithdrawals;
+    mapping(address user => mapping(int256 id => WithdrawalRequest)) public userVsWithdrawals;
 
-    mapping(address => int256) public userVsNextID;
+    mapping(address user => int256 netxID) public userVsNextID;
 
     /*//////////////////////////////////////////////////////////////
                           CONSTRUCTOR
@@ -58,10 +59,10 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
 
-        asset = _asset;
+        ASSET = _asset;
         timeLockDuration = _timeLockDuration;
-        minTimeLockDuration = _minTimeLockDuration;
-        maxTimeLockDuration = _maxTimeLockDuration;
+        MIN_TIME_LOCK_DURATION = _minTimeLockDuration;
+        MAX_TIME_LOCK_DURATION = _maxTimeLockDuration;
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -69,15 +70,15 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     //////////////////////////////////////////////////////////////*/
 
     function deposit(uint256 _assetAmount) external {
-        asset.safeTransferFrom(msg.sender, address(this), _assetAmount);
+        ASSET.safeTransferFrom(msg.sender, address(this), _assetAmount);
 
         _deposit(_assetAmount);
     }
 
     function depositWithPermit(uint256 _assetAmount, bytes calldata permit) external {
-        asset.permit(permit);
+        ASSET.permit(permit);
 
-        asset.safeTransferFrom(msg.sender, address(this), _assetAmount);
+        ASSET.safeTransferFrom(msg.sender, address(this), _assetAmount);
 
         _deposit(_assetAmount);
     }
@@ -91,7 +92,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
         request.amount = _unlockingAmount;
         request.releaseTime = block.timestamp + timeLockDuration;
-        request.status = WITHDRAW_STATUS.UNLOCKING;
+        request.status = WithdrawStatus.UNLOCKING;
 
         unlockingAssets += _unlockingAmount;
 
@@ -100,7 +101,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
     function withdraw(int256 id) public {
         uint256 _assetAmount = _withdraw(id);
-        asset.safeTransfer(msg.sender, _assetAmount);
+        ASSET.safeTransfer(msg.sender, _assetAmount);
     }
 
     function withdrawMultiple(int256[] calldata ids) external {
@@ -128,7 +129,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     }
 
     function changeTimeLock(uint256 newTimeLockDuration) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (newTimeLockDuration < minTimeLockDuration || newTimeLockDuration > maxTimeLockDuration) {
+        if (newTimeLockDuration < MIN_TIME_LOCK_DURATION || newTimeLockDuration > MAX_TIME_LOCK_DURATION) {
             revert TimelockOutOfRange(newTimeLockDuration);
         }
 
@@ -161,7 +162,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
         // Nothing in here can overflow so disable the checks for the loop
         unchecked {
             for (int256 id = start; id < end; ++id) {
-                if (withdrawals[id].status == WITHDRAW_STATUS.UNLOCKING) {
+                if (withdrawals[id].status == WithdrawStatus.UNLOCKING) {
                     ids[length++] = id;
                 }
             }
@@ -190,7 +191,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
         WithdrawalRequest storage request = userVsWithdrawals[msg.sender][id];
 
-        if (request.status != WITHDRAW_STATUS.UNLOCKING) {
+        if (request.status != WithdrawStatus.UNLOCKING) {
             revert CannotWithdraw(id);
         }
 
@@ -201,7 +202,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
             }
         }
 
-        request.status = WITHDRAW_STATUS.RELEASED;
+        request.status = WithdrawStatus.RELEASED;
 
         uint256 _assetAmount = request.amount;
 
@@ -218,11 +219,11 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
         }
 
         WithdrawalRequest storage request = userVsWithdrawals[msg.sender][id];
-        if (request.status != WITHDRAW_STATUS.UNLOCKING) {
+        if (request.status != WithdrawStatus.UNLOCKING) {
             revert CannotCancelWithdrawalRequest(id);
         }
 
-        request.status = WITHDRAW_STATUS.CANCELLED;
+        request.status = WithdrawStatus.CANCELLED;
 
         uint256 _assetAmount = request.amount;
 

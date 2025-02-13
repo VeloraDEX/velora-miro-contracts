@@ -70,12 +70,12 @@ describe('TimeLockedERC20', function () {
           deployTokenAndTimeLockFixture,
         );
 
-        expect(await timeLock.asset()).to.equal(await token.getAddress());
+        expect(await timeLock.ASSET()).to.equal(await token.getAddress());
         expect(await timeLock.timeLockDuration()).to.equal(timeLockDuration);
-        expect(await timeLock.minTimeLockDuration()).to.equal(
+        expect(await timeLock.MIN_TIME_LOCK_DURATION()).to.equal(
           minTimeLockDuration,
         );
-        expect(await timeLock.maxTimeLockDuration()).to.equal(
+        expect(await timeLock.MAX_TIME_LOCK_DURATION()).to.equal(
           maxTimeLockDuration,
         );
       });

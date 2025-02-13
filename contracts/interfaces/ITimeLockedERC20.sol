@@ -6,7 +6,7 @@ interface ITimeLockedERC20 {
                         TYPES
     //////////////////////////////////////////////////////////////*/
 
-    enum WITHDRAW_STATUS {
+    enum WithdrawStatus {
         UNUSED,
         UNLOCKING,
         RELEASED,
@@ -16,7 +16,7 @@ interface ITimeLockedERC20 {
     struct WithdrawalRequest {
         uint256 amount;
         uint256 releaseTime;
-        WITHDRAW_STATUS status;
+        WithdrawStatus status;
     }
 
     /*//////////////////////////////////////////////////////////////

@@ -39,7 +39,7 @@ describe('MiroMigrator', function () {
   const sePsp2Address = '0x593f39a4ba26a9c8ed2128ac95d109e8e403c485';
   const sePsp2TimeLockDurationStorageSlot =
     '0x000000000000000000000000000000000000000000000000000000000000000b';
-  const spokePoolAddress = '0x0000000000000000000000000000000000000000';
+  const spokePoolAddress = '0x5c7bcd6e7de5423a257d81b442095a1a6ced35c5';
   const pspAmountToMigrate = 100n * 10n ** 18n;
   const ethAmountToMigrate = pspAmountToMigrate / 40n;
 
@@ -52,7 +52,7 @@ describe('MiroMigrator', function () {
   const ethToDeposit = (100n * 10n ** 18n) / 4n;
 
   async function deployAndMintXYZFixture() {
-    const [, xyzDao, user] = await ethers.getSigners();
+    const [owner, xyzDao, user] = await ethers.getSigners();
     // Deploy and mint
     const xyz = await ethers.deployContract('MintableERC20', [
       'XYZ Token',
@@ -62,11 +62,13 @@ describe('MiroMigrator', function () {
     // Make sure mint went through
     expect(XYZToMint).to.equal(await xyz.balanceOf(xyzDao));
 
-    return { xyz, xyzDao, user };
+    return { owner, xyz, xyzDao, user };
   }
 
   async function deployXyzWethBalancerPool() {
-    const { xyz, xyzDao, user } = await loadFixture(deployAndMintXYZFixture);
+    const { owner, xyz, xyzDao, user } = await loadFixture(
+      deployAndMintXYZFixture,
+    );
     const weth = await ethers.getContractAt('WETH', wethAddress);
 
     const weightedPoolFactory = IWeightedPoolFactoryV4__factory.connect(
@@ -143,7 +145,7 @@ describe('MiroMigrator', function () {
         fromInternalBalance: false,
       });
 
-    return { xyz, weth, xyzDao, weightedPool, user };
+    return { owner, xyz, weth, xyzDao, weightedPool, user };
   }
 
   async function deploySeXYZFixture() {
@@ -153,6 +155,7 @@ describe('MiroMigrator', function () {
       xyzDao,
       weightedPool: bpt,
       user,
+      owner,
     } = await loadFixture(deployXyzWethBalancerPool);
 
     const seXYZ = await ethers.deployContract('SeXYZ', [
@@ -165,11 +168,11 @@ describe('MiroMigrator', function () {
       wethAddress,
     ]);
 
-    return { seXYZ, weth, xyz, xyzDao, bpt, user };
+    return { seXYZ, weth, xyz, xyzDao, bpt, user, owner };
   }
 
   async function deployMiroMigratorFixture() {
-    const { xyz, weth, seXYZ, user, xyzDao } =
+    const { xyz, weth, seXYZ, user, xyzDao, owner } =
       await loadFixture(deploySeXYZFixture);
 
     // Deploy Migrator
@@ -183,6 +186,11 @@ describe('MiroMigrator', function () {
       await seXYZ.getAddress(),
       spokePoolAddress,
     ]);
+
+    // Grant `MIGRATOR` role
+    await seXYZ
+      .connect(owner)
+      .grantRole(await seXYZ.MIGRATOR_ROLE(), miroMigrator);
 
     // Send funds to Migrator
     await xyz.connect(xyzDao).transfer(miroMigrator, XYZMigrationBudget);
@@ -215,7 +223,7 @@ describe('MiroMigrator', function () {
       ethers.AbiCoder.defaultAbiCoder().encode(['uint'], [0]),
     ]);
 
-    return { miroMigrator, seXYZ, xyz, weth, user, psp, sePsp1, sePsp2 };
+    return { miroMigrator, seXYZ, xyz, weth, user, psp, sePsp1, sePsp2, owner };
   }
 
   describe('Deployment', function () {
@@ -243,7 +251,7 @@ describe('MiroMigrator', function () {
     });
   });
 
-  describe.only('Migrate', function () {
+  describe('Migrate', function () {
     it('should migrate PSP to XYZ', async () => {
       const { user, miroMigrator, psp, xyz } = await loadFixture(
         deployMiroMigratorFixture,
@@ -430,6 +438,56 @@ describe('MiroMigrator', function () {
 
       expect(sePsp2Sent).to.equal(sePsp2BalanceBefore);
       expect(seXyzReceived).to.gt(0); // we don't know proportions
+    });
+
+    // todo: override SpokePool's `enabledDepositRoutes` to avoid `DisabledRoute` error
+    it.skip('should cross-chain migrate seXYZ to seXYZ', async () => {
+      const { user, miroMigrator, xyz, weth, sePsp1, seXYZ, owner } =
+        await loadFixture(deployMiroMigratorFixture);
+
+      const destChainId = 10;
+
+      // Get some sePSP2
+      await sePsp1.connect(user).approve(miroMigrator, pspAmountToMigrate);
+      await weth.connect(user).deposit({ value: ethAmountToMigrate });
+      await weth.connect(user).approve(miroMigrator, ethAmountToMigrate);
+      await miroMigrator
+        .connect(user)
+        .migrateSePSP1toSeXYZ(pspAmountToMigrate, ethAmountToMigrate, 1, '0x');
+
+      const seXYZToMigrate = await seXYZ.balanceOf(user);
+
+      // Set bridge config
+      await miroMigrator.connect(owner).setBridgeConfigs([
+        {
+          xyz: await xyz.getAddress(),
+          weth: await weth.getAddress(),
+          bridgeStaking: ethers.ZeroAddress, // doesn't matter in this test,
+          destChainId,
+        },
+      ]);
+
+      // Migrate
+      const mockBridgeData = {
+        relayerFee: 0,
+        exclusiveRelayer: ethers.ZeroAddress,
+        quoteTimestamp: 0,
+        fillDeadline: 0,
+        exclusivityDeadline: 0,
+      };
+
+      await seXYZ.connect(user).approve(miroMigrator, seXYZToMigrate);
+
+      await miroMigrator
+        .connect(user)
+        .migrateSeXYZAndBridge(
+          seXYZToMigrate,
+          destChainId,
+          user.address,
+          mockBridgeData,
+          mockBridgeData,
+          '0x',
+        );
     });
   });
 });

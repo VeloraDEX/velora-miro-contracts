@@ -2,9 +2,9 @@
 pragma solidity 0.8.28;
 
 // Interfaces
+import { IBridgeStaking } from "./interfaces/IBridgeStaking.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
-import { IAcrossMessageHandler } from "./interfaces/IAcrossMessageHandler.sol";
 
 // Contracts
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
@@ -14,54 +14,49 @@ import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
 
-contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
+contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     /*//////////////////////////////////////////////////////////////
-               LIBRARIES
+                             LIBRARIES
     //////////////////////////////////////////////////////////////*/
 
     using SafeTransferLib for address;
     using ERC20UtilsLib for address;
 
-    error NotAcrossSpokePool();
-    error InsufficientReceivedAmount();
-    error InsufficientUnallocatedBalance();
-    error InvalidStakedToken();
-    error UnauthorizedMsgSender();
-    error StakingAlreadyExecuted();
-    error StakingNotStarted();
+    /*//////////////////////////////////////////////////////////////
+                            CONSTANTS
+    //////////////////////////////////////////////////////////////*/
 
+    /// @notice Across protocol's Spoke Pool address
     address public immutable SPOKE_POOL;
 
+    /// @notice XYZ token address
     address public immutable XYZ;
+
+    /// @notice WETH token address
     address public immutable WETH;
 
+    /// @notice seXYZ staked token address
     address public immutable SE_XYZ;
 
-    struct Staking {
-        bool xyzReceived;
-        bool wethReceived;
-        uint256 xyzAmount; // From the message
-        uint256 wethAmount; // From the message
-        address beneficiary; // From the message
-    }
+    /*//////////////////////////////////////////////////////////////
+                            VARIABLES
+    //////////////////////////////////////////////////////////////*/
 
-    /**
-     * @dev Map the hash of the updatedMessage to its Staking.
-     *      The same updatedMessage should be provided in separate calls:
-     *         - One for XYZ
-     *         - One for WETH
-     */
+    /// @dev Map the hash of the updatedMessage to its Staking.
+    ///      The same updatedMessage should be provided in separate calls:
+    ///         - One for XYZ
+    ///         - One for WETH
     mapping(bytes32 hash => Staking data) public stakingData;
 
-    /**
-     * @notice Total amount of tokens that have been received but not yet allocated
-     */
+    /// @notice Total amount of tokens that have been received but not yet allocated
     mapping(address token => uint256 amount) public allocatedTokens;
 
-    /**
-     * @param spokePool The address of Across spoke pool
-     * @param seXYZ The address of staked XYZ
-     */
+    /*//////////////////////////////////////////////////////////////
+                            CONSTRUCTOR
+    //////////////////////////////////////////////////////////////*/
+
+    /// @param spokePool The address of Across spoke pool
+    /// @param seXYZ The address of staked XYZ
     constructor(address spokePool, address seXYZ) Ownable(msg.sender) {
         SPOKE_POOL = spokePool;
         SE_XYZ = seXYZ;
@@ -69,6 +64,11 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         WETH = ISeXYZ(SE_XYZ).WETH();
     }
 
+    /*//////////////////////////////////////////////////////////////
+                            MODIFIERS
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Reverts if msg.sender is not Spoke Pool
     modifier onlySpokePool() {
         if (msg.sender != SPOKE_POOL) {
             revert NotAcrossSpokePool();
@@ -76,6 +76,8 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         _;
     }
 
+    /// @notice Reverts if given token is not WETH or XYZ
+    /// @param token Token address
     modifier onlyStakedToken(address token) {
         if (token != XYZ && token != WETH) {
             revert InvalidStakedToken();
@@ -83,17 +85,15 @@ contract BridgeStaking is IAcrossMessageHandler, Ownable, Pausable {
         _;
     }
 
-    /**
-     * @notice Called by another contract (or system) to handle cross-chain messages.
-     *         The `updatedMessage` encodes (uint256 XYZAmount, uint256 WETHAmount, address beneficiary).
-     *
-     * @param receivedToken  The token being delivered in this transaction (must be XYZ or WETH)
-     * @param receivedAmount The amount of `receivedToken` delivered
-     * @param {sender}       The caller (for reference if needed)
-     * @param updatedMessage Encoded data: (uint256 XYZAmount, uint256 WETHAmount, address beneficiary)
-     *
-     * @return success True if, after this call, both tokens are received (i.e., "EXECUTED"); false otherwise
-     */
+    /// @notice Called by another contract (or system) to handle cross-chain messages.
+    ///         The `updatedMessage` encodes (uint256 XYZAmount, uint256 WETHAmount, address beneficiary).
+    ///
+    /// @param receivedToken  The token being delivered in this transaction (must be XYZ or WETH)
+    /// @param receivedAmount The amount of `receivedToken` delivered
+    /// @param {sender}       The caller (for reference if needed)
+    /// @param updatedMessage Encoded data: (uint256 XYZAmount, uint256 WETHAmount, address beneficiary)
+    ///
+    /// @return success True if, after this call, both tokens are received (i.e., "EXECUTED"); false otherwise
     function handleV3AcrossMessage(
         address receivedToken,
         uint256 receivedAmount,

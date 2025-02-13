@@ -55,7 +55,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     mapping(address user => mapping(int256 id => WithdrawalRequest)) private _userVsWithdrawals;
 
     /// @notice Mapping to index user's withdrawal request ids. Meant to only be incremented by 1 for each new request
-    mapping(address user => int256 netxID) private _userVsNextID;
+    mapping(address user => int256 nextID) private _userVsNextID;
 
     /*//////////////////////////////////////////////////////////////
                           CONSTRUCTOR

@@ -225,10 +225,6 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         }
 
         bptAmount = BPT.getBalance() - bptBalanceBefore;
-
-        if (bptAmount < minBptOut) {
-            revert InsufficientAssetsReceived();
-        }
     }
 
     /// @notice Internal function to exit 20WETH-80XYZ Pool during withdrawal
@@ -269,10 +265,6 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
 
         xyzAmount = XYZ.balanceOf(address(this));
         ethAmount = isWeth ? WETH.balanceOf(address(this)) : address(this).balance;
-
-        if (xyzAmount < minXyzAmount || ethAmount < minEthAmount) {
-            revert InsufficientAssetsReceived();
-        }
     }
 
     /*//////////////////////////////////////////////////////////////

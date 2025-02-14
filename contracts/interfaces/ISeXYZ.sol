@@ -7,13 +7,6 @@ import { ITimeLockedERC20 } from "../token/interfaces/ITimeLockedERC20.sol";
 /// @author Laita Labs
 interface ISeXYZ is ITimeLockedERC20 {
     /*//////////////////////////////////////////////////////////////
-                            ERRORS
-    //////////////////////////////////////////////////////////////*/
-
-    /// @notice Insufficient assets received during exiting Balancer Pool
-    error InsufficientAssetsReceived();
-
-    /*//////////////////////////////////////////////////////////////
                             VIEW
     //////////////////////////////////////////////////////////////*/
 

@@ -67,19 +67,21 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     /// @param _timeLockDuration Lock duration for token deposits in seconds
     /// @param minTimeLockDuration Minimum lock duration for token deposits
     /// @param maxTimeLockDuration Maximum lock duration for token deposits
+    /// @param admin Address to grant the admin role to
     constructor(
         string memory name,
         string memory symbol,
         address asset,
         uint256 _timeLockDuration,
         uint256 minTimeLockDuration,
-        uint256 maxTimeLockDuration
+        uint256 maxTimeLockDuration,
+        address admin
     ) ERC20Permit(name) ERC20(name, symbol) {
         if (_timeLockDuration < minTimeLockDuration || _timeLockDuration > maxTimeLockDuration) {
             revert TimelockOutOfRange(_timeLockDuration);
         }
 
-        _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
+        _grantRole(DEFAULT_ADMIN_ROLE, admin);
 
         ASSET = asset;
         timeLockDuration = _timeLockDuration;

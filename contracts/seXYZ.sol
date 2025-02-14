@@ -72,6 +72,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     /// @param balancerVault Balancer Vault address
     /// @param xyz XYZ token address
     /// @param weth WETH token address
+    /// @param admin Address to grant admin role to
     constructor(
         address asset,
         uint256 timeLockDuration,
@@ -79,8 +80,9 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         uint256 maxTimeLockDuration,
         address balancerVault,
         address xyz,
-        address weth
-    ) TimeLockedERC20(NAME, SYMBOL, asset, timeLockDuration, minTimeLockDuration, maxTimeLockDuration) {
+        address weth,
+        address admin
+    ) TimeLockedERC20(NAME, SYMBOL, asset, timeLockDuration, minTimeLockDuration, maxTimeLockDuration, admin) {
         BALANCER_VAULT = balancerVault;
         XYZ = xyz;
         WETH = weth;

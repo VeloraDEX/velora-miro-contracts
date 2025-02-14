@@ -47,6 +47,7 @@ describe('TimeLockedERC20', function () {
       timeLockDuration,
       minTimeLockDuration,
       maxTimeLockDuration,
+      deployer,
     ]);
 
     return { token, timeLock, holder, deployer };
@@ -83,7 +84,9 @@ describe('TimeLockedERC20', function () {
 
     describe('Invalid deployment params', () => {
       it('should revert if `timeLockDuration` > `maxTimeLockDuration`', async () => {
-        const { token } = await loadFixture(deployTokenAndTimeLockFixture);
+        const { token, deployer } = await loadFixture(
+          deployTokenAndTimeLockFixture,
+        );
 
         await expect(
           ethers.deployContract('TimeLockedERC20', [
@@ -93,6 +96,7 @@ describe('TimeLockedERC20', function () {
             maxTimeLockDuration * 2, // duration > than maxTimeLockDuration
             minTimeLockDuration,
             maxTimeLockDuration,
+            deployer,
           ]),
         ).to.revertedWithCustomError(
           { interface: TimeLockedERC20__factory.createInterface() },
@@ -101,7 +105,9 @@ describe('TimeLockedERC20', function () {
       });
 
       it('should revert if `timeLockDuration` < `minTimeLockDuration`', async () => {
-        const { token } = await loadFixture(deployTokenAndTimeLockFixture);
+        const { token, deployer } = await loadFixture(
+          deployTokenAndTimeLockFixture,
+        );
 
         await expect(
           ethers.deployContract('TimeLockedERC20', [
@@ -111,6 +117,7 @@ describe('TimeLockedERC20', function () {
             timeLockDuration, // duration < than minTimeLockDuration
             timeLockDuration + 1,
             maxTimeLockDuration,
+            deployer,
           ]),
         ).to.revertedWithCustomError(
           { interface: TimeLockedERC20__factory.createInterface() },

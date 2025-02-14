@@ -166,6 +166,7 @@ describe('MiroMigrator', function () {
       balancerVaultAddress,
       await xyz.getAddress(),
       wethAddress,
+      owner,
     ]);
 
     return { seXYZ, weth, xyz, xyzDao, bpt, user, owner };

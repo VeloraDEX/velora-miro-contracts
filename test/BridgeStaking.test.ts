@@ -134,6 +134,7 @@ describe('BridgeStaking', function () {
       balancerVaultAddress,
       await xyz.getAddress(),
       wethAddress,
+      owner,
     ]);
 
     return { seXYZ, weth, xyz, spokePool, bpt, user, owner };

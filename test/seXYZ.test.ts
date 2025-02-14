@@ -23,7 +23,7 @@ describe('seXYZ', function () {
   const oneEth = ethers.parseEther('1');
 
   async function deployAndMintXYZFixture() {
-    const [, holder] = await ethers.getSigners();
+    const [deployer, holder] = await ethers.getSigners();
     // Deploy and mint
     const xyz = await ethers.deployContract('MintableERC20', [
       'XYZ Token',
@@ -33,11 +33,13 @@ describe('seXYZ', function () {
     // Make sure mint went through
     expect(XYZToMint).to.equal(await xyz.balanceOf(holder));
 
-    return { xyz, xyzHolder: holder };
+    return { deployer, xyz, xyzHolder: holder };
   }
 
   async function deployXyzWethBalancerPool() {
-    const { xyz, xyzHolder } = await loadFixture(deployAndMintXYZFixture);
+    const { xyz, xyzHolder, deployer } = await loadFixture(
+      deployAndMintXYZFixture,
+    );
     const weth = await ethers.getContractAt('WETH', wethAddress);
 
     const weightedPoolFactory = IWeightedPoolFactoryV4__factory.connect(
@@ -114,11 +116,12 @@ describe('seXYZ', function () {
         fromInternalBalance: false,
       });
 
-    return { xyz, weth, xyzHolder, weightedPool };
+    return { deployer, xyz, weth, xyzHolder, weightedPool };
   }
 
   async function deploySeXYZFixture() {
     const {
+      deployer,
       xyz,
       weth,
       xyzHolder: staker,
@@ -133,9 +136,10 @@ describe('seXYZ', function () {
       balancerVaultAddress,
       await xyz.getAddress(),
       wethAddress,
+      deployer,
     ]);
 
-    return { seXYZ, weth, xyz, staker, bpt };
+    return { deployer, seXYZ, weth, xyz, staker, bpt };
   }
 
   describe('Deposit', function () {
@@ -182,7 +186,7 @@ describe('seXYZ', function () {
 
   describe('Withdraw', function () {
     const deployAndDepositFixture = async () => {
-      const { seXYZ, xyz, weth, staker, bpt } =
+      const { seXYZ, xyz, weth, staker, bpt, deployer } =
         await loadFixture(deploySeXYZFixture);
 
       // Approve and deposit
@@ -191,7 +195,7 @@ describe('seXYZ', function () {
 
       const depositedAmount = await seXYZ.balanceOf(staker.address);
 
-      return { seXYZ, xyz, weth, staker, depositedAmount, bpt };
+      return { deployer, seXYZ, xyz, weth, staker, depositedAmount, bpt };
     };
 
     it('seXYZ -> USDC + WETH', async () => {
@@ -314,8 +318,7 @@ describe('seXYZ', function () {
     });
 
     it('bypasses time lock for `MIGRATOR` role', async () => {
-      const [deployer] = await ethers.getSigners();
-      const { seXYZ, staker, depositedAmount, bpt } =
+      const { seXYZ, staker, depositedAmount, bpt, deployer } =
         await deployAndDepositFixture();
 
       const balanceBefore = await bpt.balanceOf(staker);

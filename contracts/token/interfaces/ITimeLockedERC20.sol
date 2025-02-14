@@ -160,8 +160,9 @@ interface ITimeLockedERC20 {
     /// @param user User whose requests to look for
     /// @param start Index to start the search with. If negative, the search is performed from the end
     /// @param countToCheck Amount of ids to check in the search
-    function findUnlockingIDs(address user, int256 start, uint16 countToCheck)
-        external
-        view
-        returns (int256[] memory ids);
+    function findUnlockingIDs(
+        address user,
+        int256 start,
+        uint16 countToCheck
+    ) external view returns (int256[] memory ids);
 }

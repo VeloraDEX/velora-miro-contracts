@@ -259,7 +259,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
     /// @inheritdoc IMiroMigrator
     function unpause() external onlyOwner {
-        _pause();
+        _unpause();
     }
 
     /*//////////////////////////////////////////////////////////////

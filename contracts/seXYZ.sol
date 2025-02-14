@@ -55,9 +55,6 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     /// @notice 20WETH-80XYZ BPT liquidity pool id
     bytes32 private immutable WETH20_XYZ80_POOL_ID;
 
-    /// @notice Indicates if Balancer Pool pair is reversed
-    bool private immutable IS_REVERSED_BALANCER_PAIR;
-
     /// @notice WeightedPool's JoinKind.EXACT_BPT_IN_FOR_TOKENS_OUT
     uint256 private constant EXACT_BPT_IN_FOR_TOKENS_OUT = 1;
 
@@ -89,7 +86,6 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         WETH = weth;
         BPT = asset;
         WETH20_XYZ80_POOL_ID = IWeightedPool(asset).getPoolId();
-        IS_REVERSED_BALANCER_PAIR = weth > xyz;
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -195,7 +191,8 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         assets[0] = isWeth ? address(WETH) : address(0);
         assets[1] = address(XYZ);
 
-        if (IS_REVERSED_BALANCER_PAIR) {
+        if (WETH > XYZ) {
+            // Balancer Pool Pair is reversed
             (assets[0], assets[1]) = (assets[1], assets[0]);
             (amountsIn[0], amountsIn[1]) = (amountsIn[1], amountsIn[0]);
         }
@@ -246,7 +243,8 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         assets[0] = isWeth ? address(WETH) : address(0);
         assets[1] = address(XYZ);
 
-        if (IS_REVERSED_BALANCER_PAIR) {
+        if (WETH > XYZ) {
+            // Balancer Pool Pair is reversed
             (assets[0], assets[1]) = (assets[1], assets[0]);
             (minAmountsOut[0], minAmountsOut[1]) = (minAmountsOut[1], minAmountsOut[0]);
         }

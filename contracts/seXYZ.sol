@@ -41,7 +41,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     string private constant SYMBOL = "seXYZ";
 
     /// @notice Balancer Vault address
-    IBalancerVault public immutable BALANCER_VAULT;
+    address public immutable BALANCER_VAULT;
 
     /// @notice XYZ token address
     address public immutable XYZ;
@@ -77,7 +77,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         uint256 timeLockDuration,
         uint256 minTimeLockDuration,
         uint256 maxTimeLockDuration,
-        IBalancerVault balancerVault,
+        address balancerVault,
         address xyz,
         address weth
     ) TimeLockedERC20(NAME, SYMBOL, asset, timeLockDuration, minTimeLockDuration, maxTimeLockDuration) {
@@ -208,12 +208,12 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
 
         uint256 bptBalanceBefore = BPT.getBalance();
 
-        XYZ.safeApprove(address(BALANCER_VAULT), xyzAmount);
+        XYZ.safeApprove(BALANCER_VAULT, xyzAmount);
         if (isWeth) {
-            WETH.safeApprove(address(BALANCER_VAULT), ethAmount);
-            BALANCER_VAULT.joinPool(WETH20_XYZ80_POOL_ID, address(this), address(this), joinRequest);
+            WETH.safeApprove(BALANCER_VAULT, ethAmount);
+            IBalancerVault(BALANCER_VAULT).joinPool(WETH20_XYZ80_POOL_ID, address(this), address(this), joinRequest);
         } else {
-            BALANCER_VAULT.joinPool{ value: ethAmount }(
+            IBalancerVault(BALANCER_VAULT).joinPool{ value: ethAmount }(
                 WETH20_XYZ80_POOL_ID,
                 address(this),
                 address(this),
@@ -258,8 +258,13 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
             toInternalBalance: false
         });
 
-        BPT.safeApprove(address(BALANCER_VAULT), bptAmount);
-        BALANCER_VAULT.exitPool(WETH20_XYZ80_POOL_ID, address(this), payable(address(this)), exitRequest);
+        BPT.safeApprove(BALANCER_VAULT, bptAmount);
+        IBalancerVault(BALANCER_VAULT).exitPool(
+            WETH20_XYZ80_POOL_ID,
+            address(this),
+            payable(address(this)),
+            exitRequest
+        );
 
         xyzAmount = XYZ.balanceOf(address(this));
         ethAmount = isWeth ? WETH.balanceOf(address(this)) : address(this).balance;

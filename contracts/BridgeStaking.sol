@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
+// Contracts
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
+import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
+
 // Interfaces
 import { IBridgeStaking } from "./interfaces/IBridgeStaking.sol";
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
-
-// Contracts
-import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
-import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 
 // Libraries
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";

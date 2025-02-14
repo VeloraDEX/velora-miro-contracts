@@ -307,7 +307,7 @@ describe('seXYZ', function () {
     });
 
     it('reverts if time locked', async () => {
-      const { seXYZ, staker, depositedAmount, bpt } =
+      const { seXYZ, staker, depositedAmount } =
         await deployAndDepositFixture();
 
       await seXYZ.connect(staker).requestWithdraw(depositedAmount);

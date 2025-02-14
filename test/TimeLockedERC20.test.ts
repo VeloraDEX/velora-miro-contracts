@@ -400,9 +400,7 @@ describe('TimeLockedERC20', function () {
     });
 
     it('should be able to change time lock duration', async () => {
-      const { timeLock, token } = await loadFixture(
-        deployTokenAndTimeLockFixture,
-      );
+      const { timeLock } = await loadFixture(deployTokenAndTimeLockFixture);
 
       // Make sure time lock limits apply
       await expect(
@@ -441,7 +439,7 @@ describe('TimeLockedERC20', function () {
 
   describe('View', () => {
     it('should find unlocking ids', async () => {
-      const { token, depositor, timeLock } = await loadFixture(
+      const { depositor, timeLock } = await loadFixture(
         deployTimelockAndDepositFixture,
       );
 

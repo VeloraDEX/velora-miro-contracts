@@ -260,6 +260,6 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
 
     /// @inheritdoc IBridgeStaking
     function unpause() external onlyOwner whenPaused {
-        _pause();
+        _unpause();
     }
 }

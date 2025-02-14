@@ -115,7 +115,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         // id, XYZAmount, WETHAmount, beneficiary
         (, uint256 xyzAmount, uint256 wethAmount, address beneficiary) = abi.decode(
             updatedMessage,
-            (int256, uint256, uint256, address)
+            (uint256, uint256, uint256, address)
         );
 
         // Create a unique key for this updatedMessage

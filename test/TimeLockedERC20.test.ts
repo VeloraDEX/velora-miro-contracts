@@ -275,16 +275,6 @@ describe('TimeLockedERC20', function () {
       expect(tokensReceivedAfterWithdraw).to.equal(amountToDeposit);
     });
 
-    it('should revert if withdrawal id is invalid', async () => {
-      const { timeLock, depositor } = await loadFixture(
-        deployTimelockAndDepositFixture,
-      );
-
-      await expect(
-        timeLock.connect(depositor).withdraw(-1),
-      ).to.be.revertedWithCustomError(timeLock, 'InvalidWithdrawalRequestId');
-    });
-
     it('should revert if lock duration has not passed', async () => {
       const { timeLock, depositor } = await loadFixture(
         deployTimelockAndDepositFixture,
@@ -337,16 +327,6 @@ describe('TimeLockedERC20', function () {
       await expect(
         timeLock.connect(depositor).withdraw(1),
       ).to.be.revertedWithCustomError(timeLock, 'CannotWithdraw');
-    });
-
-    it('should revert when canceling invalid request id', async () => {
-      const { timeLock, depositor } = await loadFixture(
-        deployTimelockAndDepositFixture,
-      );
-
-      await expect(
-        timeLock.connect(depositor).cancelWithdrawalRequest(-1),
-      ).to.be.revertedWithCustomError(timeLock, 'InvalidWithdrawalRequestId');
     });
 
     it('should revert when canceling request which is no unlocking', async () => {

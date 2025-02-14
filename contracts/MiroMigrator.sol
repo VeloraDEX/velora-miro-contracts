@@ -223,7 +223,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
         SE_XYZ.permit(permitData);
 
-        (int256 id, uint256 xyzAmount, uint256 wethAmount) = _unstakeSeXYZ(seXYZAmount);
+        (uint256 id, uint256 xyzAmount, uint256 wethAmount) = _unstakeSeXYZ(seXYZAmount);
 
         // Create the message hash
         bytes memory message = abi.encode(
@@ -276,11 +276,11 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /// @notice Internal function to unstake seXYZ during cross-chain bridging
     /// @param seXYZAmount seXYZ amount to unstake
     /// @return (withdrawRequestId, xyzAmount, wethAmount) Withdrawal request id with received XYZ and WETH amounts
-    function _unstakeSeXYZ(uint256 seXYZAmount) internal returns (int256, uint256, uint256) {
+    function _unstakeSeXYZ(uint256 seXYZAmount) internal returns (uint256, uint256, uint256) {
         SE_XYZ.safeTransferFrom(msg.sender, address(this), seXYZAmount);
 
         // the following withdraw request will have this id
-        int256 withdrawRequestId = ISeXYZ(SE_XYZ).userVsNextID(address(this));
+        uint256 withdrawRequestId = ISeXYZ(SE_XYZ).userVsNextID(address(this));
 
         //Unstake seXYZ
         ISeXYZ(SE_XYZ).requestWithdraw(seXYZAmount);

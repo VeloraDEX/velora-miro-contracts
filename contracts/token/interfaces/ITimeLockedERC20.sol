@@ -39,16 +39,13 @@ interface ITimeLockedERC20 {
     error TimelockOutOfRange(uint256 attemptedTimelockDuration);
 
     /// @notice Trying to cancel request which is not pending
-    error CannotCancelWithdrawalRequest(int256 reqId);
+    error CannotCancelWithdrawalRequest(uint256 reqId);
 
     /// @notice Trying to withdraw request which is not pending
-    error CannotWithdraw(int256 reqId);
+    error CannotWithdraw(uint256 reqId);
 
     /// @notice Trying to withdraw request before time lock duration passes
-    error CannotWithdrawYet(int256 reqId);
-
-    /// @notice Request id is not valid
-    error InvalidWithdrawalRequestId(int256 reqId);
+    error CannotWithdrawYet(uint256 reqId);
 
     /*//////////////////////////////////////////////////////////////
                               EVENTS
@@ -58,16 +55,16 @@ interface ITimeLockedERC20 {
     event TimeLockChanged(uint256 oldTimeLock, uint256 newTimeLock);
 
     /// @notice Withdraw has been requested
-    event RequestedUnlocking(int256 indexed id, address indexed user, uint256 amount);
+    event RequestedUnlocking(uint256 indexed id, address indexed user, uint256 amount);
 
     /// @notice Locked tokens has been released
-    event Withdraw(int256 indexed id, address indexed user, uint256 amount);
+    event Withdraw(uint256 indexed id, address indexed user, uint256 amount);
 
     /// @notice Tokens has been locked
     event Deposited(address indexed user, uint256 amount);
 
     /// @notice Withdrawal request has been cancelled
-    event CancelledWithdrawalRequest(int256 indexed id, address indexed user, uint256 amount);
+    event CancelledWithdrawalRequest(uint256 indexed id, address indexed user, uint256 amount);
 
     /*//////////////////////////////////////////////////////////////
                               VIEW
@@ -92,10 +89,10 @@ interface ITimeLockedERC20 {
     function unlockingAssets() external view returns (uint256);
 
     /// @notice Mapping to store user withdrawal requests by id
-    function userVsWithdrawals(address user, int256 id) external view returns (WithdrawalRequest memory);
+    function userVsWithdrawals(address user, uint256 id) external view returns (WithdrawalRequest memory);
 
     /// @notice Mapping to index user's withdrawal request ids. Meant to only be incremented by 1 for each new request
-    function userVsNextID(address user) external view returns (int256);
+    function userVsNextID(address user) external view returns (uint256);
 
     /*//////////////////////////////////////////////////////////////
                               DEPOSIT
@@ -120,11 +117,11 @@ interface ITimeLockedERC20 {
 
     /// @notice Cancels a withdrawal request for the given request id
     /// @param id The request id
-    function cancelWithdrawalRequest(int256 id) external;
+    function cancelWithdrawalRequest(uint256 id) external;
 
     /// @notice Cancels withdrawal requests for multiple given request ids
     /// @param ids The request ids
-    function cancelMultipleWithdrawalRequests(int256[] calldata ids) external;
+    function cancelMultipleWithdrawalRequests(uint256[] calldata ids) external;
 
     /*//////////////////////////////////////////////////////////////
                                WITHDRAW
@@ -132,11 +129,11 @@ interface ITimeLockedERC20 {
 
     /// @notice Withdraws an amount of asset tokens which were requested by given withdrawal request id
     /// @param id The request id
-    function withdraw(int256 id) external;
+    function withdraw(uint256 id) external;
 
     /// @notice Withdraws an amount of asset tokens which were requested by multiple withdrawal request ids
     /// @param ids The request ids
-    function withdrawMultiple(int256[] calldata ids) external;
+    function withdrawMultiple(uint256[] calldata ids) external;
 
     /*//////////////////////////////////////////////////////////////
                             ADMIN
@@ -163,6 +160,6 @@ interface ITimeLockedERC20 {
     function findUnlockingIDs(
         address user,
         int256 start,
-        uint16 countToCheck
-    ) external view returns (int256[] memory ids);
+        uint256 countToCheck
+    ) external view returns (uint256[] memory ids);
 }

@@ -95,14 +95,23 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc ISeXYZ
-    function depositXYZAndEth(uint256 xyzAmount, uint256 minBptOut, bytes calldata xyzPermit) external payable {
+    function depositXYZAndEth(
+        uint256 xyzAmount,
+        uint256 minBptOut,
+        address beneficiary,
+        bytes calldata xyzPermit
+    ) external payable {
         XYZ.permit(xyzPermit);
 
         XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
 
         uint256 bptAmount = _joinPool(xyzAmount, msg.value, minBptOut, false);
 
-        _deposit(bptAmount);
+        if (beneficiary == address(0)) {
+            beneficiary = msg.sender;
+        }
+
+        _deposit(bptAmount, beneficiary);
     }
 
     /// @inheritdoc ISeXYZ
@@ -110,6 +119,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         uint256 xyzAmount,
         uint256 wethAmount,
         uint256 minBptOut,
+        address beneficiary,
         bytes calldata xyzPermit
     ) external {
         XYZ.permit(xyzPermit);
@@ -119,7 +129,11 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
 
         uint256 bptAmount = _joinPool(xyzAmount, wethAmount, minBptOut, true);
 
-        _deposit(bptAmount);
+        if (beneficiary == address(0)) {
+            beneficiary = msg.sender;
+        }
+
+        _deposit(bptAmount, beneficiary);
     }
 
     /*//////////////////////////////////////////////////////////////

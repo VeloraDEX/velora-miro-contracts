@@ -151,7 +151,28 @@ describe('seXYZ', function () {
 
       // Approve and deposit
       await xyz.connect(staker).approve(await seXYZ.getAddress(), xyzToDeposit);
-      await seXYZ.connect(staker).depositXYZAndEth(xyzToDeposit, 1, '0x');
+      await seXYZ
+        .connect(staker)
+        .depositXYZAndEth(xyzToDeposit, 1, staker, '0x');
+
+      const xyzBalanceAfter = await xyz.balanceOf(staker);
+      const seXYZBalanceAfter = await seXYZ.balanceOf(staker);
+
+      expect(xyzBalanceBefore - xyzToDeposit).to.equal(xyzBalanceAfter);
+      expect(seXYZBalanceBefore).to.be.lt(seXYZBalanceAfter);
+    });
+
+    it('USDC + ETH, beneficiary is zero address', async function () {
+      const { seXYZ, staker, xyz } = await loadFixture(deploySeXYZFixture);
+
+      const xyzBalanceBefore = await xyz.balanceOf(staker);
+      const seXYZBalanceBefore = await seXYZ.balanceOf(staker);
+
+      // Approve and deposit
+      await xyz.connect(staker).approve(await seXYZ.getAddress(), xyzToDeposit);
+      await seXYZ
+        .connect(staker)
+        .depositXYZAndEth(xyzToDeposit, 1, ethers.ZeroAddress, '0x');
 
       const xyzBalanceAfter = await xyz.balanceOf(staker);
       const seXYZBalanceAfter = await seXYZ.balanceOf(staker);
@@ -174,7 +195,30 @@ describe('seXYZ', function () {
       await weth.connect(staker).approve(await seXYZ.getAddress(), oneEth);
       await seXYZ
         .connect(staker)
-        .depositXYZAndWeth(xyzToDeposit, oneEth, 1, '0x');
+        .depositXYZAndWeth(xyzToDeposit, oneEth, 1, staker, '0x');
+
+      const xyzBalanceAfter = await xyz.balanceOf(staker);
+      const seXYZBalanceAfter = await seXYZ.balanceOf(staker);
+
+      expect(xyzBalanceBefore - xyzToDeposit).to.equal(xyzBalanceAfter);
+      expect(seXYZBalanceBefore).to.be.lt(seXYZBalanceAfter);
+    });
+
+    it('USDC + WETH, beneficiary is zero address', async function () {
+      const { seXYZ, staker, xyz, weth } =
+        await loadFixture(deploySeXYZFixture);
+
+      const xyzBalanceBefore = await xyz.balanceOf(staker);
+      const seXYZBalanceBefore = await seXYZ.balanceOf(staker);
+
+      // Get WETH
+      await weth.connect(staker).deposit({ value: oneEth });
+      // Approve and deposit
+      await xyz.connect(staker).approve(await seXYZ.getAddress(), xyzToDeposit);
+      await weth.connect(staker).approve(await seXYZ.getAddress(), oneEth);
+      await seXYZ
+        .connect(staker)
+        .depositXYZAndWeth(xyzToDeposit, oneEth, 1, ethers.ZeroAddress, '0x');
 
       const xyzBalanceAfter = await xyz.balanceOf(staker);
       const seXYZBalanceAfter = await seXYZ.balanceOf(staker);
@@ -191,7 +235,9 @@ describe('seXYZ', function () {
 
       // Approve and deposit
       await xyz.connect(staker).approve(await seXYZ.getAddress(), xyzToDeposit);
-      await seXYZ.connect(staker).depositXYZAndEth(xyzToDeposit, 1, '0x');
+      await seXYZ
+        .connect(staker)
+        .depositXYZAndEth(xyzToDeposit, 1, staker, '0x');
 
       const depositedAmount = await seXYZ.balanceOf(staker.address);
 

@@ -129,13 +129,11 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             if (msg.value != wethAmount) {
                 revert InsufficientMsgValue();
             }
-            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(pspAmount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(pspAmount, minBptOut, msg.sender, "");
         } else {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
-            ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
         }
-
-        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
     /// @inheritdoc IMiroMigrator
@@ -153,13 +151,11 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             if (msg.value != wethAmount) {
                 revert InsufficientMsgValue();
             }
-            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(sePSP1Amount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(sePSP1Amount, minBptOut, msg.sender, "");
         } else {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
-            ISeXYZ(SE_XYZ).depositXYZAndWeth(sePSP1Amount, wethAmount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndWeth(sePSP1Amount, wethAmount, minBptOut, msg.sender, "");
         }
-
-        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
     /// @inheritdoc IMiroMigrator
@@ -192,11 +188,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         // Burn PSP
         PSP.safeTransfer(BURN_ADDR, pspAmount);
 
-        //deposit PSP + WETH -> seXYZ, PSP to XYZ is 1:1
-        ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, "");
-
-        //safeTransfer seXYZ to msg.sender
-        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
+        //deposit PSP + WETH -> seXYZ with msg.sender as beneficiary, PSP to XYZ is 1:1
+        ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
     }
 
     /*//////////////////////////////////////////////////////////////

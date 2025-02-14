@@ -23,18 +23,26 @@ interface ISeXYZ is ITimeLockedERC20 {
     /// @notice Deposits XYZ and ETH to join 20WETH-80XYZ liquidity pool and receive seXYZ
     /// @param xyzAmount XYZ token amount to deposit
     /// @param minBptOut Minimum liquidity tokens to receive
+    /// @param beneficiary Beneficiary of the deposit
     /// @param xyzPermit Optional XYZ encoded permit data
-    function depositXYZAndEth(uint256 xyzAmount, uint256 minBptOut, bytes memory xyzPermit) external payable;
+    function depositXYZAndEth(
+        uint256 xyzAmount,
+        uint256 minBptOut,
+        address beneficiary,
+        bytes memory xyzPermit
+    ) external payable;
 
     /// @notice Deposits XYZ and WETH to join 20WETH-80XYZ liquidity pool and receive seXYZ
     /// @param xyzAmount XYZ token amount to deposit
     /// @param wethAmount WETH token amount to deposit
     /// @param minBptOut Minimum liquidity tokens to receive
+    /// @param beneficiary Beneficiary of the deposit
     /// @param xyzPermit Optional XYZ encoded permit data
     function depositXYZAndWeth(
         uint256 xyzAmount,
         uint256 wethAmount,
         uint256 minBptOut,
+        address beneficiary,
         bytes memory xyzPermit
     ) external;
 

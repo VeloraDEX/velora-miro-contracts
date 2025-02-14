@@ -94,19 +94,27 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc ITimeLockedERC20
-    function deposit(uint256 amount) external {
+    function deposit(uint256 amount, address beneficiary) external {
         ASSET.safeTransferFrom(msg.sender, address(this), amount);
 
-        _deposit(amount);
+        if (beneficiary == address(0)) {
+            beneficiary = msg.sender;
+        }
+
+        _deposit(amount, beneficiary);
     }
 
     /// @inheritdoc ITimeLockedERC20
-    function depositWithPermit(uint256 amount, bytes calldata permit) external {
+    function depositWithPermit(uint256 amount, address beneficiary, bytes calldata permit) external {
         ASSET.permit(permit);
 
         ASSET.safeTransferFrom(msg.sender, address(this), amount);
 
-        _deposit(amount);
+        if (beneficiary == address(0)) {
+            beneficiary = msg.sender;
+        }
+
+        _deposit(amount, beneficiary);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -242,10 +250,10 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
     /// @notice Internal function which is used during deposit. Mints given amount and emits `Deposited` event
     /// @param amount Amount of tokens to mint
-    function _deposit(uint256 amount) internal {
-        _mint(msg.sender, amount);
+    function _deposit(uint256 amount, address beneficiary) internal {
+        _mint(beneficiary, amount);
 
-        emit Deposited(msg.sender, amount);
+        emit Deposited(beneficiary, amount);
     }
 
     /// @notice Internal function which is used during withdrawal.

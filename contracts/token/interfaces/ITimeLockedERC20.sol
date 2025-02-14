@@ -100,12 +100,15 @@ interface ITimeLockedERC20 {
 
     /// @notice Deposits the amount of asset tokens
     /// @param amount The amount to deposit
-    function deposit(uint256 amount) external;
+    /// @param beneficiary The beneficiary of the deposit
+    function deposit(uint256 amount, address beneficiary) external;
 
     /// @notice Deposits the amount of asset tokens with ERC-2612 Permit
     /// @param amount The amount to deposit
+    /// @param beneficiary The beneficiary of the deposit
+
     /// @param amount Encoded permit data
-    function depositWithPermit(uint256 amount, bytes calldata permit) external;
+    function depositWithPermit(uint256 amount, address beneficiary, bytes calldata permit) external;
 
     /*//////////////////////////////////////////////////////////////
                           WITHDRAWAL REQUEST

@@ -163,8 +163,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             XYZ.safeApprove(address(SE_XYZ), info.xyzAmount);
             WETH.safeApprove(address(SE_XYZ), info.wethAmount);
 
-            ISeXYZ(SE_XYZ).depositXYZAndWeth(info.xyzAmount, info.wethAmount, 2, "");
-            SE_XYZ.safeTransfer(info.beneficiary, SE_XYZ.getBalance());
+            ISeXYZ(SE_XYZ).depositXYZAndWeth(info.xyzAmount, info.wethAmount, 2, info.beneficiary, "");
 
             return true; // EXECUTED
         }

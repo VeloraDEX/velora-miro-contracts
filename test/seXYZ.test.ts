@@ -383,4 +383,64 @@ describe('seXYZ', function () {
       expect(depositedAmount).to.equal(receivedAmount);
     });
   });
+
+  describe('Nonces', function () {
+    describe('nonces', function () {
+      it('should correctly increment nonce for user', async () => {
+        const { seXYZ, staker, xyz, weth } =
+          await loadFixture(deploySeXYZFixture);
+
+        const nonceBefore = await seXYZ.nonces(staker);
+
+        // Prepare permit data
+        const spender = ethers.Wallet.createRandom().address;
+        const value = ethers.parseUnits('1', await seXYZ.decimals());
+
+        const permit = {
+          owner: staker.address,
+          spender,
+          value,
+          deadline: Date.now(),
+          nonce: nonceBefore,
+        };
+
+        const { chainId } = await ethers.provider.getNetwork();
+
+        const sig = await staker.signTypedData(
+          {
+            name: await seXYZ.name(),
+            version: '1',
+            chainId,
+            verifyingContract: await seXYZ.getAddress(),
+          },
+          {
+            Permit: [
+              { name: 'owner', type: 'address' },
+              { name: 'spender', type: 'address' },
+              { name: 'value', type: 'uint256' },
+              { name: 'nonce', type: 'uint256' },
+              { name: 'deadline', type: 'uint256' },
+            ],
+          },
+          permit,
+        );
+
+        const signature = ethers.Signature.from(sig);
+
+        // Perform the permit
+        await seXYZ.permit(
+          permit.owner,
+          permit.spender,
+          permit.value,
+          permit.deadline,
+          signature.v,
+          signature.r,
+          signature.s,
+        );
+
+        // Check nonce
+        expect(await seXYZ.nonces(staker)).to.equal(nonceBefore + 1n);
+      });
+    });
+  });
 });

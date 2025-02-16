@@ -387,8 +387,7 @@ describe('seXYZ', function () {
   describe('Nonces', function () {
     describe('nonces', function () {
       it('should correctly increment nonce for user', async () => {
-        const { seXYZ, staker, xyz, weth } =
-          await loadFixture(deploySeXYZFixture);
+        const { seXYZ, staker } = await loadFixture(deploySeXYZFixture);
 
         const nonceBefore = await seXYZ.nonces(staker);
 

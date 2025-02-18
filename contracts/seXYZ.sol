@@ -41,7 +41,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     string private constant SYMBOL = "seXYZ";
 
     /// @notice Balancer Vault address
-    IBalancerVault public immutable BALANCER_VAULT;
+    address public immutable BALANCER_VAULT;
 
     /// @notice XYZ token address
     address public immutable XYZ;
@@ -54,9 +54,6 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
 
     /// @notice 20WETH-80XYZ BPT liquidity pool id
     bytes32 private immutable WETH20_XYZ80_POOL_ID;
-
-    /// @notice Indicates if Balancer Pool pair is reversed
-    bool private immutable IS_REVERSED_BALANCER_PAIR;
 
     /// @notice WeightedPool's JoinKind.EXACT_BPT_IN_FOR_TOKENS_OUT
     uint256 private constant EXACT_BPT_IN_FOR_TOKENS_OUT = 1;
@@ -75,21 +72,22 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     /// @param balancerVault Balancer Vault address
     /// @param xyz XYZ token address
     /// @param weth WETH token address
+    /// @param admin Address to grant admin role to
     constructor(
         address asset,
         uint256 timeLockDuration,
         uint256 minTimeLockDuration,
         uint256 maxTimeLockDuration,
-        IBalancerVault balancerVault,
+        address balancerVault,
         address xyz,
-        address weth
-    ) TimeLockedERC20(NAME, SYMBOL, asset, timeLockDuration, minTimeLockDuration, maxTimeLockDuration) {
+        address weth,
+        address admin
+    ) TimeLockedERC20(NAME, SYMBOL, asset, timeLockDuration, minTimeLockDuration, maxTimeLockDuration, admin) {
         BALANCER_VAULT = balancerVault;
         XYZ = xyz;
         WETH = weth;
         BPT = asset;
         WETH20_XYZ80_POOL_ID = IWeightedPool(asset).getPoolId();
-        IS_REVERSED_BALANCER_PAIR = weth > xyz;
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -97,14 +95,23 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc ISeXYZ
-    function depositXYZAndEth(uint256 xyzAmount, uint256 minBptOut, bytes calldata xyzPermit) external payable {
+    function depositXYZAndEth(
+        uint256 xyzAmount,
+        uint256 minBptOut,
+        address beneficiary,
+        bytes calldata xyzPermit
+    ) external payable {
         XYZ.permit(xyzPermit);
 
         XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
 
         uint256 bptAmount = _joinPool(xyzAmount, msg.value, minBptOut, false);
 
-        _deposit(bptAmount);
+        if (beneficiary == address(0)) {
+            beneficiary = msg.sender;
+        }
+
+        _deposit(bptAmount, beneficiary);
     }
 
     /// @inheritdoc ISeXYZ
@@ -112,6 +119,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         uint256 xyzAmount,
         uint256 wethAmount,
         uint256 minBptOut,
+        address beneficiary,
         bytes calldata xyzPermit
     ) external {
         XYZ.permit(xyzPermit);
@@ -121,7 +129,11 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
 
         uint256 bptAmount = _joinPool(xyzAmount, wethAmount, minBptOut, true);
 
-        _deposit(bptAmount);
+        if (beneficiary == address(0)) {
+            beneficiary = msg.sender;
+        }
+
+        _deposit(bptAmount, beneficiary);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -129,7 +141,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc ISeXYZ
-    function withdrawXYZAndEth(int256 id, uint256 minXYZAmount, uint256 minEthAmount) external {
+    function withdrawXYZAndEth(uint256 id, uint256 minXYZAmount, uint256 minEthAmount) external {
         uint256 bptAmount = _withdraw(id);
         (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, false);
 
@@ -138,7 +150,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     }
 
     /// @inheritdoc ISeXYZ
-    function withdrawXYZAndWeth(int256 id, uint256 minXYZAmount, uint256 minEthAmount) external {
+    function withdrawXYZAndWeth(uint256 id, uint256 minXYZAmount, uint256 minEthAmount) external {
         uint256 bptAmount = _withdraw(id);
         (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, true);
 
@@ -147,7 +159,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     }
 
     /// @inheritdoc ISeXYZ
-    function withdrawXYZAndEthMulti(int256[] calldata ids, uint256 minXyzAmount, uint256 minEthAmount) external {
+    function withdrawXYZAndEthMulti(uint256[] calldata ids, uint256 minXyzAmount, uint256 minEthAmount) external {
         uint256 bptAmount;
         for (uint8 i; i < ids.length; i++) {
             bptAmount += _withdraw(ids[i]);
@@ -160,7 +172,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     }
 
     /// @inheritdoc ISeXYZ
-    function withdrawXYZAndWethMulti(int256[] calldata ids, uint256 minXyzAmount, uint256 minWethAmount) external {
+    function withdrawXYZAndWethMulti(uint256[] calldata ids, uint256 minXyzAmount, uint256 minWethAmount) external {
         uint256 bptAmount;
         for (uint8 i; i < ids.length; i++) {
             bptAmount += _withdraw(ids[i]);
@@ -195,7 +207,8 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         assets[0] = isWeth ? address(WETH) : address(0);
         assets[1] = address(XYZ);
 
-        if (IS_REVERSED_BALANCER_PAIR) {
+        if (WETH > XYZ) {
+            // Balancer Pool Pair is reversed
             (assets[0], assets[1]) = (assets[1], assets[0]);
             (amountsIn[0], amountsIn[1]) = (amountsIn[1], amountsIn[0]);
         }
@@ -211,12 +224,12 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
 
         uint256 bptBalanceBefore = BPT.getBalance();
 
-        XYZ.safeApprove(address(BALANCER_VAULT), xyzAmount);
+        XYZ.safeApprove(BALANCER_VAULT, xyzAmount);
         if (isWeth) {
-            WETH.safeApprove(address(BALANCER_VAULT), ethAmount);
-            BALANCER_VAULT.joinPool(WETH20_XYZ80_POOL_ID, address(this), address(this), joinRequest);
+            WETH.safeApprove(BALANCER_VAULT, ethAmount);
+            IBalancerVault(BALANCER_VAULT).joinPool(WETH20_XYZ80_POOL_ID, address(this), address(this), joinRequest);
         } else {
-            BALANCER_VAULT.joinPool{ value: ethAmount }(
+            IBalancerVault(BALANCER_VAULT).joinPool{ value: ethAmount }(
                 WETH20_XYZ80_POOL_ID,
                 address(this),
                 address(this),
@@ -225,10 +238,6 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         }
 
         bptAmount = BPT.getBalance() - bptBalanceBefore;
-
-        if (bptAmount < minBptOut) {
-            revert InsufficientAssetsReceived();
-        }
     }
 
     /// @notice Internal function to exit 20WETH-80XYZ Pool during withdrawal
@@ -250,7 +259,8 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         assets[0] = isWeth ? address(WETH) : address(0);
         assets[1] = address(XYZ);
 
-        if (IS_REVERSED_BALANCER_PAIR) {
+        if (WETH > XYZ) {
+            // Balancer Pool Pair is reversed
             (assets[0], assets[1]) = (assets[1], assets[0]);
             (minAmountsOut[0], minAmountsOut[1]) = (minAmountsOut[1], minAmountsOut[0]);
         }
@@ -264,15 +274,16 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
             toInternalBalance: false
         });
 
-        BPT.safeApprove(address(BALANCER_VAULT), bptAmount);
-        BALANCER_VAULT.exitPool(WETH20_XYZ80_POOL_ID, address(this), payable(address(this)), exitRequest);
+        BPT.safeApprove(BALANCER_VAULT, bptAmount);
+        IBalancerVault(BALANCER_VAULT).exitPool(
+            WETH20_XYZ80_POOL_ID,
+            address(this),
+            payable(address(this)),
+            exitRequest
+        );
 
         xyzAmount = XYZ.balanceOf(address(this));
         ethAmount = isWeth ? WETH.balanceOf(address(this)) : address(this).balance;
-
-        if (xyzAmount < minXyzAmount || ethAmount < minEthAmount) {
-            revert InsufficientAssetsReceived();
-        }
     }
 
     /*//////////////////////////////////////////////////////////////

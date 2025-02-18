@@ -2,9 +2,7 @@
 pragma solidity 0.8.28;
 
 interface IWeightedPoolFactoryV4 {
-    /**
-     * @dev Deploys a new `WeightedPool`.
-     */
+    /// @dev Deploys a new `WeightedPool`.
     function create(
         string memory name,
         string memory symbol,

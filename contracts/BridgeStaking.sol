@@ -115,7 +115,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         // id, XYZAmount, WETHAmount, beneficiary
         (, uint256 xyzAmount, uint256 wethAmount, address beneficiary) = abi.decode(
             updatedMessage,
-            (int256, uint256, uint256, address)
+            (uint256, uint256, uint256, address)
         );
 
         // Create a unique key for this updatedMessage
@@ -163,8 +163,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             XYZ.safeApprove(address(SE_XYZ), info.xyzAmount);
             WETH.safeApprove(address(SE_XYZ), info.wethAmount);
 
-            ISeXYZ(SE_XYZ).depositXYZAndWeth(info.xyzAmount, info.wethAmount, 2, "");
-            SE_XYZ.safeTransfer(info.beneficiary, SE_XYZ.getBalance());
+            ISeXYZ(SE_XYZ).depositXYZAndWeth(info.xyzAmount, info.wethAmount, 2, info.beneficiary, "");
 
             return true; // EXECUTED
         }
@@ -255,12 +254,12 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     }
 
     /// @inheritdoc IBridgeStaking
-    function pause() external onlyOwner whenNotPaused {
+    function pause() external onlyOwner {
         _pause();
     }
 
     /// @inheritdoc IBridgeStaking
-    function unpause() external onlyOwner whenPaused {
-        _pause();
+    function unpause() external onlyOwner {
+        _unpause();
     }
 }

@@ -129,13 +129,11 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             if (msg.value != wethAmount) {
                 revert InsufficientMsgValue();
             }
-            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(pspAmount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(pspAmount, minBptOut, msg.sender, "");
         } else {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
-            ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
         }
-
-        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
     /// @inheritdoc IMiroMigrator
@@ -153,13 +151,11 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             if (msg.value != wethAmount) {
                 revert InsufficientMsgValue();
             }
-            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(sePSP1Amount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(sePSP1Amount, minBptOut, msg.sender, "");
         } else {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
-            ISeXYZ(SE_XYZ).depositXYZAndWeth(sePSP1Amount, wethAmount, minBptOut, "");
+            ISeXYZ(SE_XYZ).depositXYZAndWeth(sePSP1Amount, wethAmount, minBptOut, msg.sender, "");
         }
-
-        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
     }
 
     /// @inheritdoc IMiroMigrator
@@ -192,11 +188,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         // Burn PSP
         PSP.safeTransfer(BURN_ADDR, pspAmount);
 
-        //deposit PSP + WETH -> seXYZ, PSP to XYZ is 1:1
-        ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, "");
-
-        //safeTransfer seXYZ to msg.sender
-        SE_XYZ.safeTransfer(msg.sender, SE_XYZ.getBalance());
+        //deposit PSP + WETH -> seXYZ with msg.sender as beneficiary, PSP to XYZ is 1:1
+        ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -223,7 +216,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
         SE_XYZ.permit(permitData);
 
-        (int256 id, uint256 xyzAmount, uint256 wethAmount) = _unstakeSeXYZ(seXYZAmount);
+        (uint256 id, uint256 xyzAmount, uint256 wethAmount) = _unstakeSeXYZ(seXYZAmount);
 
         // Create the message hash
         bytes memory message = abi.encode(
@@ -266,7 +259,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
     /// @inheritdoc IMiroMigrator
     function unpause() external onlyOwner {
-        _pause();
+        _unpause();
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -276,11 +269,11 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /// @notice Internal function to unstake seXYZ during cross-chain bridging
     /// @param seXYZAmount seXYZ amount to unstake
     /// @return (withdrawRequestId, xyzAmount, wethAmount) Withdrawal request id with received XYZ and WETH amounts
-    function _unstakeSeXYZ(uint256 seXYZAmount) internal returns (int256, uint256, uint256) {
+    function _unstakeSeXYZ(uint256 seXYZAmount) internal returns (uint256, uint256, uint256) {
         SE_XYZ.safeTransferFrom(msg.sender, address(this), seXYZAmount);
 
         // the following withdraw request will have this id
-        int256 withdrawRequestId = ISeXYZ(SE_XYZ).userVsNextID(address(this));
+        uint256 withdrawRequestId = ISeXYZ(SE_XYZ).userVsNextID(address(this));
 
         //Unstake seXYZ
         ISeXYZ(SE_XYZ).requestWithdraw(seXYZAmount);

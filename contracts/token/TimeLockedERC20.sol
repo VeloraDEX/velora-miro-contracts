@@ -52,10 +52,10 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     uint256 public unlockingAssets;
 
     /// @notice Mapping to store user withdrawal requests by id
-    mapping(address user => mapping(int256 id => WithdrawalRequest)) private _userVsWithdrawals;
+    mapping(address user => mapping(uint256 id => WithdrawalRequest)) private _userVsWithdrawals;
 
     /// @notice Mapping to index user's withdrawal request ids. Meant to only be incremented by 1 for each new request
-    mapping(address user => int256 nextID) private _userVsNextID;
+    mapping(address user => uint256 nextID) private _userVsNextID;
 
     /*//////////////////////////////////////////////////////////////
                           CONSTRUCTOR
@@ -67,19 +67,21 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     /// @param _timeLockDuration Lock duration for token deposits in seconds
     /// @param minTimeLockDuration Minimum lock duration for token deposits
     /// @param maxTimeLockDuration Maximum lock duration for token deposits
+    /// @param admin Address to grant the admin role to
     constructor(
         string memory name,
         string memory symbol,
         address asset,
         uint256 _timeLockDuration,
         uint256 minTimeLockDuration,
-        uint256 maxTimeLockDuration
+        uint256 maxTimeLockDuration,
+        address admin
     ) ERC20Permit(name) ERC20(name, symbol) {
         if (_timeLockDuration < minTimeLockDuration || _timeLockDuration > maxTimeLockDuration) {
             revert TimelockOutOfRange(_timeLockDuration);
         }
 
-        _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
+        _grantRole(DEFAULT_ADMIN_ROLE, admin);
 
         ASSET = asset;
         timeLockDuration = _timeLockDuration;
@@ -92,19 +94,27 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc ITimeLockedERC20
-    function deposit(uint256 amount) external {
+    function deposit(uint256 amount, address beneficiary) external {
         ASSET.safeTransferFrom(msg.sender, address(this), amount);
 
-        _deposit(amount);
+        if (beneficiary == address(0)) {
+            beneficiary = msg.sender;
+        }
+
+        _deposit(amount, beneficiary);
     }
 
     /// @inheritdoc ITimeLockedERC20
-    function depositWithPermit(uint256 amount, bytes calldata permit) external {
+    function depositWithPermit(uint256 amount, address beneficiary, bytes calldata permit) external {
         ASSET.permit(permit);
 
         ASSET.safeTransferFrom(msg.sender, address(this), amount);
 
-        _deposit(amount);
+        if (beneficiary == address(0)) {
+            beneficiary = msg.sender;
+        }
+
+        _deposit(amount, beneficiary);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -113,7 +123,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
     /// @inheritdoc ITimeLockedERC20
     function requestWithdraw(uint256 amount) external {
-        int256 id = _userVsNextID[msg.sender]++;
+        uint256 id = _userVsNextID[msg.sender]++;
 
         _burn(msg.sender, amount);
 
@@ -129,12 +139,12 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     }
 
     /// @inheritdoc ITimeLockedERC20
-    function cancelWithdrawalRequest(int256 id) external {
+    function cancelWithdrawalRequest(uint256 id) external {
         _cancelWithdrawalRequest(id);
     }
 
     /// @inheritdoc ITimeLockedERC20
-    function cancelMultipleWithdrawalRequests(int256[] calldata ids) external {
+    function cancelMultipleWithdrawalRequests(uint256[] calldata ids) external {
         for (uint256 i = 0; i < ids.length; i++) {
             _cancelWithdrawalRequest(ids[i]);
         }
@@ -145,13 +155,13 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc ITimeLockedERC20
-    function withdraw(int256 id) external {
+    function withdraw(uint256 id) external {
         uint256 amount = _withdraw(id);
         ASSET.safeTransfer(msg.sender, amount);
     }
 
     /// @inheritdoc ITimeLockedERC20
-    function withdrawMultiple(int256[] calldata ids) external {
+    function withdrawMultiple(uint256[] calldata ids) external {
         for (uint256 i = 0; i < ids.length; i++) {
             uint256 amount = _withdraw(ids[i]);
             ASSET.safeTransfer(msg.sender, amount);
@@ -188,38 +198,40 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     //////////////////////////////////////////////////////////////*/
 
     /// @notice Getter for _userVsNextID
-    function userVsNextID(address user) external view returns (int256) {
+    function userVsNextID(address user) external view returns (uint256) {
         return _userVsNextID[user];
     }
 
     /// @notice Getter for _userVsWithdrawals
-    function userVsWithdrawals(address user, int256 id) external view returns (WithdrawalRequest memory) {
+    function userVsWithdrawals(address user, uint256 id) external view returns (WithdrawalRequest memory) {
         return _userVsWithdrawals[user][id];
     }
 
     /// @inheritdoc ITimeLockedERC20
     function findUnlockingIDs(
         address user,
-        int256 start,
-        uint16 countToCheck
-    ) external view returns (int256[] memory ids) {
-        int256 nextID = _userVsNextID[user];
+        int256 _start,
+        uint256 countToCheck
+    ) external view returns (uint256[] memory ids) {
+        int256 nextID = int256(_userVsNextID[user]);
 
-        if (start >= nextID) return ids;
-        if (start < 0) start += nextID;
-        int256 end = start + int256(uint256(countToCheck));
-        if (end <= 0) return ids;
-        if (end > nextID) end = nextID;
-        if (start < 0) start = 0;
+        if (_start >= nextID) return ids;
+        if (_start < 0) _start += nextID;
+        int256 _end = _start + int256(countToCheck);
+        if (_end <= 0) return ids;
+        if (_end > nextID) _end = nextID;
+        if (_start < 0) _start = 0;
 
-        mapping(int256 => WithdrawalRequest) storage withdrawals = _userVsWithdrawals[user];
+        mapping(uint256 => WithdrawalRequest) storage withdrawals = _userVsWithdrawals[user];
 
-        ids = new int256[](uint256(end - start));
+        ids = new uint256[](uint256(_end - _start));
         uint256 length = 0;
+        uint256 end = uint256(_end);
+        uint256 start = uint256(_start);
 
         // Nothing in here can overflow so disable the checks for the loop
         unchecked {
-            for (int256 id = start; id < end; ++id) {
+            for (uint256 id = start; id < end; ++id) {
                 if (withdrawals[id].status == WithdrawStatus.UNLOCKING) {
                     ids[length++] = id;
                 }
@@ -238,21 +250,17 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
     /// @notice Internal function which is used during deposit. Mints given amount and emits `Deposited` event
     /// @param amount Amount of tokens to mint
-    function _deposit(uint256 amount) internal {
-        _mint(msg.sender, amount);
+    function _deposit(uint256 amount, address beneficiary) internal {
+        _mint(beneficiary, amount);
 
-        emit Deposited(msg.sender, amount);
+        emit Deposited(beneficiary, amount);
     }
 
     /// @notice Internal function which is used during withdrawal.
     ///         Checks if given withdrawal request can be withdrawn and emits `Withdraw` event
     /// @param id The id of withdrawal request
     /// @return amount Amount of asset tokens to withdraw
-    function _withdraw(int256 id) internal returns (uint256) {
-        if (id < 0) {
-            revert InvalidWithdrawalRequestId(id);
-        }
-
+    function _withdraw(uint256 id) internal returns (uint256) {
         WithdrawalRequest storage request = _userVsWithdrawals[msg.sender][id];
 
         if (request.status != WithdrawStatus.UNLOCKING) {
@@ -280,11 +288,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
     /// @notice Internal function which is used during withdrawal cancellation.
     ///         Checks if given withdrawal request can be cancelled and emits `CancelledWithdrawalRequest` event
     /// @param id The id of withdrawal request
-    function _cancelWithdrawalRequest(int256 id) internal {
-        if (id < 0) {
-            revert InvalidWithdrawalRequestId(id);
-        }
-
+    function _cancelWithdrawalRequest(uint256 id) internal {
         WithdrawalRequest storage request = _userVsWithdrawals[msg.sender][id];
         if (request.status != WithdrawStatus.UNLOCKING) {
             revert CannotCancelWithdrawalRequest(id);

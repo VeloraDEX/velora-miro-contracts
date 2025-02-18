@@ -47,6 +47,7 @@ describe('TimeLockedERC20', function () {
       timeLockDuration,
       minTimeLockDuration,
       maxTimeLockDuration,
+      deployer,
     ]);
 
     return { token, timeLock, holder, deployer };
@@ -58,7 +59,7 @@ describe('TimeLockedERC20', function () {
     );
 
     await token.connect(holder).approve(timeLock, amountToDeposit);
-    await timeLock.connect(holder).deposit(amountToDeposit);
+    await timeLock.connect(holder).deposit(amountToDeposit, holder);
 
     return { token, timeLock, depositor: holder, deployer };
   }
@@ -83,7 +84,9 @@ describe('TimeLockedERC20', function () {
 
     describe('Invalid deployment params', () => {
       it('should revert if `timeLockDuration` > `maxTimeLockDuration`', async () => {
-        const { token } = await loadFixture(deployTokenAndTimeLockFixture);
+        const { token, deployer } = await loadFixture(
+          deployTokenAndTimeLockFixture,
+        );
 
         await expect(
           ethers.deployContract('TimeLockedERC20', [
@@ -93,6 +96,7 @@ describe('TimeLockedERC20', function () {
             maxTimeLockDuration * 2, // duration > than maxTimeLockDuration
             minTimeLockDuration,
             maxTimeLockDuration,
+            deployer,
           ]),
         ).to.revertedWithCustomError(
           { interface: TimeLockedERC20__factory.createInterface() },
@@ -101,7 +105,9 @@ describe('TimeLockedERC20', function () {
       });
 
       it('should revert if `timeLockDuration` < `minTimeLockDuration`', async () => {
-        const { token } = await loadFixture(deployTokenAndTimeLockFixture);
+        const { token, deployer } = await loadFixture(
+          deployTokenAndTimeLockFixture,
+        );
 
         await expect(
           ethers.deployContract('TimeLockedERC20', [
@@ -111,6 +117,7 @@ describe('TimeLockedERC20', function () {
             timeLockDuration, // duration < than minTimeLockDuration
             timeLockDuration + 1,
             maxTimeLockDuration,
+            deployer,
           ]),
         ).to.revertedWithCustomError(
           { interface: TimeLockedERC20__factory.createInterface() },
@@ -128,10 +135,23 @@ describe('TimeLockedERC20', function () {
 
       await token.connect(holder).approve(timeLock, amountToDeposit);
 
-      await expect(timeLock.connect(holder).deposit(amountToDeposit)).to.emit(
-        timeLock,
-        'Deposited',
+      await expect(
+        timeLock.connect(holder).deposit(amountToDeposit, holder),
+      ).to.emit(timeLock, 'Deposited');
+
+      expect(await timeLock.balanceOf(holder)).to.equal(amountToDeposit);
+    });
+
+    it('should deposit with `deposit` and `beneficiary` set to zero address', async () => {
+      const { token, timeLock, holder } = await loadFixture(
+        deployTokenAndTimeLockFixture,
       );
+
+      await token.connect(holder).approve(timeLock, amountToDeposit);
+
+      await expect(
+        timeLock.connect(holder).deposit(amountToDeposit, ethers.ZeroAddress),
+      ).to.emit(timeLock, 'Deposited');
 
       expect(await timeLock.balanceOf(holder)).to.equal(amountToDeposit);
     });
@@ -194,7 +214,75 @@ describe('TimeLockedERC20', function () {
       );
 
       await expect(
-        timeLock.connect(holder).depositWithPermit(amountToDeposit, permitData),
+        timeLock
+          .connect(holder)
+          .depositWithPermit(amountToDeposit, holder, permitData),
+      ).to.emit(timeLock, 'Deposited');
+
+      expect(await timeLock.balanceOf(holder)).to.equal(amountToDeposit);
+    });
+
+    it('should deposit with `depositWithPermit`  and `beneficiary` set to zero address', async () => {
+      const { token, timeLock, holder } = await loadFixture(
+        deployTokenAndTimeLockFixture,
+      );
+
+      const permit = {
+        owner: holder.address,
+        spender: await timeLock.getAddress(),
+        value: amountToDeposit,
+        deadline: Date.now(),
+        nonce: 0,
+      };
+
+      const { chainId } = await ethers.provider.getNetwork();
+
+      const sig = await holder.signTypedData(
+        {
+          name: testTokenName,
+          version: '1',
+          chainId,
+          verifyingContract: await token.getAddress(),
+        },
+        {
+          Permit: [
+            { name: 'owner', type: 'address' },
+            { name: 'spender', type: 'address' },
+            { name: 'value', type: 'uint256' },
+            { name: 'nonce', type: 'uint256' },
+            { name: 'deadline', type: 'uint256' },
+          ],
+        },
+        permit,
+      );
+
+      const signature = ethers.Signature.from(sig);
+
+      const permitData = ethers.AbiCoder.defaultAbiCoder().encode(
+        [
+          'address',
+          'address',
+          'uint256',
+          'uint256',
+          'uint8',
+          'bytes32',
+          'bytes32',
+        ],
+        [
+          permit.owner,
+          permit.spender,
+          permit.value,
+          permit.deadline,
+          signature.v,
+          signature.r,
+          signature.s,
+        ],
+      );
+
+      await expect(
+        timeLock
+          .connect(holder)
+          .depositWithPermit(amountToDeposit, ethers.ZeroAddress, permitData),
       ).to.emit(timeLock, 'Deposited');
 
       expect(await timeLock.balanceOf(holder)).to.equal(amountToDeposit);
@@ -218,6 +306,21 @@ describe('TimeLockedERC20', function () {
       const tokenBalanceAfter = await token.balanceOf(depositor);
       const tokensReceivedAfterWithdraw =
         tokenBalanceAfter - tokenBalanceBefore;
+
+      // Check if next id is correctly incremented
+      expect(await timeLock.userVsNextID(depositor)).to.equal(1);
+
+      // Check if withdrawal status is RELEASED
+      const withdrawalRequest = await timeLock.userVsWithdrawals(depositor, 0);
+
+      // enum WithdrawStatus {
+      //      UNUSED, 0
+      //      UNLOCKING, 1
+      //      RELEASED, 2
+      //      CANCELLED 3
+      // }
+
+      expect(withdrawalRequest.status).to.equal(2);
 
       expect(tokensReceivedAfterWithdraw).to.equal(amountToDeposit);
     });
@@ -275,16 +378,6 @@ describe('TimeLockedERC20', function () {
       expect(tokensReceivedAfterWithdraw).to.equal(amountToDeposit);
     });
 
-    it('should revert if withdrawal id is invalid', async () => {
-      const { timeLock, depositor } = await loadFixture(
-        deployTimelockAndDepositFixture,
-      );
-
-      await expect(
-        timeLock.connect(depositor).withdraw(-1),
-      ).to.be.revertedWithCustomError(timeLock, 'InvalidWithdrawalRequestId');
-    });
-
     it('should revert if lock duration has not passed', async () => {
       const { timeLock, depositor } = await loadFixture(
         deployTimelockAndDepositFixture,
@@ -339,16 +432,6 @@ describe('TimeLockedERC20', function () {
       ).to.be.revertedWithCustomError(timeLock, 'CannotWithdraw');
     });
 
-    it('should revert when canceling invalid request id', async () => {
-      const { timeLock, depositor } = await loadFixture(
-        deployTimelockAndDepositFixture,
-      );
-
-      await expect(
-        timeLock.connect(depositor).cancelWithdrawalRequest(-1),
-      ).to.be.revertedWithCustomError(timeLock, 'InvalidWithdrawalRequestId');
-    });
-
     it('should revert when canceling request which is no unlocking', async () => {
       const { timeLock, depositor } = await loadFixture(
         deployTimelockAndDepositFixture,
@@ -375,14 +458,14 @@ describe('TimeLockedERC20', function () {
       // Try to deposit
       await token.connect(holder).approve(timeLock, amountToDeposit);
       await expect(
-        timeLock.connect(holder).deposit(amountToDeposit),
+        timeLock.connect(holder).deposit(amountToDeposit, holder),
       ).to.be.revertedWithCustomError(timeLock, 'EnforcedPause');
 
       // Unpause the contract
       await timeLock.unpause();
       // Try again
-      await expect(timeLock.connect(holder).deposit(amountToDeposit)).to.not.be
-        .reverted;
+      await expect(timeLock.connect(holder).deposit(amountToDeposit, holder)).to
+        .not.be.reverted;
     });
 
     it('should not be able to pause/unpause the contract if caller is not admin', async () => {
@@ -413,9 +496,7 @@ describe('TimeLockedERC20', function () {
     });
 
     it('should be able to change time lock duration', async () => {
-      const { timeLock, token } = await loadFixture(
-        deployTokenAndTimeLockFixture,
-      );
+      const { timeLock } = await loadFixture(deployTokenAndTimeLockFixture);
 
       // Make sure time lock limits apply
       await expect(
@@ -454,7 +535,7 @@ describe('TimeLockedERC20', function () {
 
   describe('View', () => {
     it('should find unlocking ids', async () => {
-      const { token, depositor, timeLock } = await loadFixture(
+      const { depositor, timeLock } = await loadFixture(
         deployTimelockAndDepositFixture,
       );
 

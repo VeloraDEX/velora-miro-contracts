@@ -162,10 +162,13 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
     /// @inheritdoc ITimeLockedERC20
     function withdrawMultiple(uint256[] calldata ids) external {
+        uint256 amount;
+
         for (uint256 i = 0; i < ids.length; i++) {
-            uint256 amount = _withdraw(ids[i]);
-            ASSET.safeTransfer(msg.sender, amount);
+            amount = _withdraw(ids[i]);
         }
+
+        ASSET.safeTransfer(msg.sender, amount);
     }
 
     /*//////////////////////////////////////////////////////////////

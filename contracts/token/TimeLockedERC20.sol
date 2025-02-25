@@ -165,7 +165,7 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, Pausable, AccessContr
         uint256 amount;
 
         for (uint256 i = 0; i < ids.length; i++) {
-            amount = _withdraw(ids[i]);
+            amount += _withdraw(ids[i]);
         }
 
         ASSET.safeTransfer(msg.sender, amount);

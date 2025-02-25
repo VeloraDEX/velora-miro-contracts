@@ -197,8 +197,11 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             info.xyzReceived = false;
             allocatedTokens[XYZ] -= info.xyzAmount;
             XYZ.safeTransfer(info.beneficiary, info.xyzAmount);
-        } else {
-            // If WETH was received, transfer it out
+        }
+
+        // If WETH was received, transfer it out
+        if (info.wethReceived) {
+            // Reset the flag so it won't be withdrawn again
             info.wethReceived = false;
             allocatedTokens[WETH] -= info.wethAmount;
             WETH.safeTransfer(info.beneficiary, info.wethAmount);

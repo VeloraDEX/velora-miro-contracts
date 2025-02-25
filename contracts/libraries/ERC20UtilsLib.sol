@@ -21,8 +21,7 @@ library ERC20UtilsLib {
                                PERMIT
     //////////////////////////////////////////////////////////////*/
 
-    /// @dev Executes the permit function on the provided token, depending on the permit length,
-    ///      it will call the EIP2612 permit (224), Permit2 AllowanceTransfer (192) or Permit2 Signature (96)
+    /// @dev Executes the EIP2612 permit function on the provided token
     /// @param token The address of the token
     /// @param data The permit data
     function permit(address token, bytes calldata data) internal {

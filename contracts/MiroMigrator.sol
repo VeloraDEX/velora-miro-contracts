@@ -176,7 +176,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         //Unstake sePSP2
         ISePSP2(SE_PSP2).requestWithdraw(sePSP2Amount);
 
-        //withdraw sePSP2 -> PSP + WETH
+        // withdraw sePSP2 -> PSP + WETH
         ISePSP2(SE_PSP2).withdrawPSPAndWeth(withdrawRequestId, 0, 0);
         // minPspAmount and minEthAmount are 0 so that minBptOut blocks the transaction
         // minBptOut = sePSP2Amount - slippage
@@ -188,7 +188,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         // Burn PSP
         PSP.safeTransfer(BURN_ADDR, pspAmount);
 
-        //deposit PSP + WETH -> seXYZ with msg.sender as beneficiary, PSP to XYZ is 1:1
+        // deposit XYZ + WETH -> seXYZ with msg.sender as beneficiary, PSP to XYZ is 1:1
         ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
     }
 

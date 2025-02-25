@@ -3,9 +3,9 @@ pragma solidity 0.8.28;
 
 // Contracts
 import { AccessControl } from "@openzeppelin/contracts/access/AccessControl.sol";
+import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import { ERC20Permit } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
-import { ERC20Pausable } from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Pausable.sol";
 
 // Interfaces
 import { ITimeLockedERC20 } from "./interfaces/ITimeLockedERC20.sol";
@@ -17,7 +17,7 @@ import { ERC20UtilsLib } from "../libraries/ERC20UtilsLib.sol";
 /// @title Time Locked ERC20
 /// @author Laita Labs
 /// @notice ERC20 extension that allows time locking tokens for a certain periods of time
-contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, AccessControl {
+contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, Pausable, AccessControl {
     /*//////////////////////////////////////////////////////////////
                              LIBRARIES
     //////////////////////////////////////////////////////////////*/
@@ -162,10 +162,13 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
 
     /// @inheritdoc ITimeLockedERC20
     function withdrawMultiple(uint256[] calldata ids) external {
+        uint256 amount;
+
         for (uint256 i = 0; i < ids.length; i++) {
-            uint256 amount = _withdraw(ids[i]);
-            ASSET.safeTransfer(msg.sender, amount);
+            amount += _withdraw(ids[i]);
         }
+
+        ASSET.safeTransfer(msg.sender, amount);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -305,8 +308,13 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, ERC20Pausable, Access
         emit CancelledWithdrawalRequest(id, msg.sender, amount);
     }
 
-    /// @dev Enforced override
-    function _update(address from, address to, uint256 value) internal virtual override(ERC20, ERC20Pausable) {
+    /// @notice Override to allow withdrawals during contract pause
+    function _update(address from, address to, uint256 value) internal virtual override(ERC20) {
+        // Only allow burn if paused
+        if (to != address(0)) {
+            _requireNotPaused();
+        }
+
         super._update(from, to, value);
     }
 }

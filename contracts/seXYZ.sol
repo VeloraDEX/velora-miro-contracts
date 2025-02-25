@@ -55,10 +55,10 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     /// @notice 20WETH-80XYZ BPT liquidity pool id
     bytes32 private immutable WETH20_XYZ80_POOL_ID;
 
-    /// @notice WeightedPool's JoinKind.EXACT_BPT_IN_FOR_TOKENS_OUT
+    /// @notice WeightedPool's ExitKind.EXACT_BPT_IN_FOR_TOKENS_OUT
     uint256 private constant EXACT_BPT_IN_FOR_TOKENS_OUT = 1;
 
-    /// @notice WeightedPool's ExitKind.EXACT_TOKENS_IN_FOR_BPT_OUT
+    /// @notice WeightedPool's JoinKind.EXACT_TOKENS_IN_FOR_BPT_OUT
     uint256 private constant EXACT_TOKENS_IN_FOR_BPT_OUT = 1;
 
     /*//////////////////////////////////////////////////////////////

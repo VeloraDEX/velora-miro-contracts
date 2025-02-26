@@ -166,29 +166,13 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     ) external whenNotPaused {
         SE_PSP2.permit(permitData);
 
-        SE_PSP2.safeTransferFrom(msg.sender, address(this), sePSP2Amount);
-
-        /* Convert sePSP2 to seXYZ */
-
-        // the following withdraw request will have this id
-        int256 withdrawRequestId = ISePSP2(SE_PSP2).userVsNextID(address(this));
-
-        //Unstake sePSP2
-        ISePSP2(SE_PSP2).requestWithdraw(sePSP2Amount);
-
-        // withdraw sePSP2 -> PSP + WETH
-        ISePSP2(SE_PSP2).withdrawPSPAndWeth(withdrawRequestId, 0, 0);
-        // minPspAmount and minEthAmount are 0 so that minBptOut blocks the transaction
-        // minBptOut = sePSP2Amount - slippage
-
-        // just withdrawn
-        uint256 wethAmount = WETH.getBalance();
-        uint256 pspAmount = PSP.getBalance();
+        // Unstake sePSP2
+        (, uint256 pspAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount);
 
         // Burn PSP
         PSP.safeTransfer(BURN_ADDR, pspAmount);
 
-        // deposit XYZ + WETH -> seXYZ with msg.sender as beneficiary, PSP to XYZ is 1:1
+        // Deposit XYZ + WETH -> seXYZ with msg.sender as beneficiary, PSP to XYZ is 1:1
         ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
     }
 
@@ -265,6 +249,28 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /*//////////////////////////////////////////////////////////////
                             INTERNAL
     //////////////////////////////////////////////////////////////*/
+
+    /// @notice Internal function to unstake sePSP2
+    /// @param sePSP2Amount sePSP2 amount to unstake
+    /// @return (withdrawRequestId, pspAmount, wethAmount) Withdrawal request id with received PSP and WETH amounts
+    function _unstakeSePSP2(uint256 sePSP2Amount) internal returns (uint256, uint256, uint256) {
+        SE_PSP2.safeTransferFrom(msg.sender, address(this), sePSP2Amount);
+
+        // The following withdraw request will have this id
+        int256 withdrawRequestId = ISePSP2(SE_PSP2).userVsNextID(address(this));
+
+        // Unstake sePSP2
+        ISePSP2(SE_PSP2).requestWithdraw(sePSP2Amount);
+
+        // Withdraw sePSP2 -> PSP + WETH
+        ISePSP2(SE_PSP2).withdrawPSPAndWeth(withdrawRequestId, 0, 0);
+
+        // Just withdrawn
+        uint256 wethAmount = WETH.getBalance();
+        uint256 pspAmount = PSP.getBalance();
+
+        return (uint256(withdrawRequestId), pspAmount, wethAmount);
+    }
 
     /// @notice Internal function to unstake seXYZ during cross-chain bridging
     /// @param seXYZAmount seXYZ amount to unstake

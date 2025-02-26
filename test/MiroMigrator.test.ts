@@ -702,7 +702,7 @@ describe('MiroMigrator', function () {
       return beneficiary.toLowerCase();
     }
 
-    describe('migrateSeXYZAndBridge', function () {
+    describe('bridgeSeXYZ', function () {
       it('should cross-chain migrate seXYZ to seXYZ', async () => {
         const { user, miroMigrator, spokePool, seXYZ } = await loadFixture(
           deployMigratorAndPrepareBridgingFixture,
@@ -723,7 +723,7 @@ describe('MiroMigrator', function () {
 
         const bridgeTransaction = miroMigrator
           .connect(user)
-          .migrateSeXYZAndBridge(
+          .bridgeSeXYZ(
             seXYZToMigrate,
             destChainId,
             user.address,
@@ -760,7 +760,7 @@ describe('MiroMigrator', function () {
 
         const bridgeTransaction = miroMigrator
           .connect(user)
-          .migrateSeXYZAndBridge(
+          .bridgeSeXYZ(
             seXYZToMigrate,
             destChainId,
             ethers.ZeroAddress,
@@ -801,7 +801,7 @@ describe('MiroMigrator', function () {
         await expect(
           miroMigrator
             .connect(user)
-            .migrateSeXYZAndBridge(
+            .bridgeSeXYZ(
               seXYZToMigrate,
               destChainId,
               user.address,
@@ -834,7 +834,7 @@ describe('MiroMigrator', function () {
         await expect(
           miroMigrator
             .connect(user)
-            .migrateSeXYZAndBridge(
+            .bridgeSeXYZ(
               seXYZToMigrate,
               unsupportedDestChainId,
               user.address,

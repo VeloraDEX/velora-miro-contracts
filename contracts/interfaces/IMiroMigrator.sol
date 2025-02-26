@@ -95,7 +95,7 @@ interface IMiroMigrator {
     /// @param xyzBridgeData Struct containing data for performing cross-chain bridging of XYZ using Across Protocol
     /// @param wethBridgeData Struct containing data for performing cross-chain bridging of WETH using Across Protocol
     /// @param permitData Optional encoded seXYZ permit data
-    function migrateSeXYZAndBridge(
+    function bridgeSeXYZ(
         uint256 seXYZAmount,
         uint256 destChainId,
         address beneficiary,

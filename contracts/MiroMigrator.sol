@@ -181,7 +181,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IMiroMigrator
-    function migrateSeXYZAndBridge(
+    function bridgeSeXYZ(
         uint256 seXYZAmount,
         uint256 destChainId,
         address beneficiary,

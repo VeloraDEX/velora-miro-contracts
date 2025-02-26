@@ -181,6 +181,45 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IMiroMigrator
+    function migrateSePSP2toSeXYZAndBridge(
+        uint256 sePSP2Amount,
+        uint256 destChainId,
+        address beneficiary,
+        BridgeData calldata xyzBridgeData,
+        BridgeData calldata wethBridgeData,
+        bytes calldata permitData
+    ) external whenNotPaused {
+        // Make sure destination chain is supported
+        if (bridgeConfigs[destChainId].destChainId == 0) {
+            revert InvalidDestinationChainId();
+        }
+
+        if (beneficiary == address(0)) {
+            beneficiary = msg.sender;
+        }
+
+        SE_PSP2.permit(permitData);
+
+        (uint256 id, uint256 xyzAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount);
+
+        // Burn PSP
+        PSP.safeTransfer(BURN_ADDR, xyzAmount);
+
+        // Create the message hash
+        bytes memory message = abi.encode(
+            id,
+            xyzAmount - xyzBridgeData.relayerFee,
+            wethAmount - wethBridgeData.relayerFee,
+            beneficiary
+        );
+
+        // bridge XYZ
+        _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);
+        // bridge WETH
+        _bridgeAcross(wethAmount, true, destChainId, wethBridgeData, message);
+    }
+
+    /// @inheritdoc IMiroMigrator
     function bridgeSeXYZ(
         uint256 seXYZAmount,
         uint256 destChainId,

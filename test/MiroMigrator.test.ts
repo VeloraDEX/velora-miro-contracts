@@ -653,8 +653,17 @@ describe('MiroMigrator', function () {
     const acrossDepositEventName = 'FundsDeposited';
 
     async function deployMigratorAndPrepareBridgingFixture() {
-      const { user, miroMigrator, xyz, weth, sePsp1, seXYZ, owner } =
-        await loadFixture(deployMiroMigratorFixture);
+      const {
+        user,
+        miroMigrator,
+        xyz,
+        weth,
+        psp,
+        sePsp1,
+        sePsp2,
+        seXYZ,
+        owner,
+      } = await loadFixture(deployMiroMigratorFixture);
 
       // Enable XYZ -> dest chain route
       const spokePool = await ethers.getContractAt(
@@ -667,14 +676,25 @@ describe('MiroMigrator', function () {
         .setEnableRoute(xyz, destChainId, true);
 
       // Get some sePSP2
-      await sePsp1.connect(user).approve(miroMigrator, pspAmountToMigrate);
+      await psp.connect(user).approve(sePsp2, pspAmountToMigrate);
       await weth.connect(user).deposit({ value: ethAmountToMigrate });
-      await weth.connect(user).approve(miroMigrator, ethAmountToMigrate);
-      await miroMigrator
+      await weth.connect(user).approve(sePsp2, ethAmountToMigrate);
+      await sePsp2
         .connect(user)
-        .migrateSePSP1toSeXYZ(pspAmountToMigrate, ethAmountToMigrate, 1, '0x');
+        .depositPSPAndWeth(pspAmountToMigrate, ethAmountToMigrate, 1, '0x');
 
-      return { user, miroMigrator, xyz, weth, sePsp1, seXYZ, owner, spokePool };
+      return {
+        user,
+        miroMigrator,
+        xyz,
+        weth,
+        psp,
+        sePsp1,
+        sePsp2,
+        seXYZ,
+        owner,
+        spokePool,
+      };
     }
 
     async function getAcrossDepositEncodedBeneficiary(
@@ -701,11 +721,190 @@ describe('MiroMigrator', function () {
 
       return beneficiary.toLowerCase();
     }
+    describe('migrateSePSP2toSeXYZAndBridge', function () {
+      it('should cross-chain migrate sePSP2 to seXYZ', async () => {
+        const { user, miroMigrator, spokePool, seXYZ, sePsp2 } =
+          await loadFixture(deployMigratorAndPrepareBridgingFixture);
+
+        const sePSP2ToMigrate = await sePsp2.balanceOf(user);
+
+        // Migrate
+        const mockBridgeData = {
+          relayerFee: 0,
+          exclusiveRelayer: ethers.ZeroAddress,
+          quoteTimestamp: await time.latest(),
+          fillDeadline: 0,
+          exclusivityDeadline: 0,
+        };
+
+        await sePsp2.connect(user).approve(miroMigrator, sePSP2ToMigrate);
+
+        const bridgeTransaction = miroMigrator
+          .connect(user)
+          .migrateSePSP2toSeXYZAndBridge(
+            sePSP2ToMigrate,
+            destChainId,
+            user.address,
+            mockBridgeData,
+            mockBridgeData,
+            '0x',
+          );
+
+        expect(bridgeTransaction).to.emit(spokePool, acrossDepositEventName);
+
+        const beneficiary =
+          await getAcrossDepositEncodedBeneficiary(bridgeTransaction);
+
+        expect(beneficiary).to.equal(user.address.toLowerCase());
+      });
+
+      it('should cross-chain migrate seXYZ to seXYZ, with beneficiary set to zero address', async () => {
+        const { user, miroMigrator, spokePool, seXYZ, sePsp2 } =
+          await loadFixture(deployMigratorAndPrepareBridgingFixture);
+
+        const sePSP2ToMigrate = await sePsp2.balanceOf(user);
+
+        // Migrate
+        const mockBridgeData = {
+          relayerFee: 0,
+          exclusiveRelayer: ethers.ZeroAddress,
+          quoteTimestamp: await time.latest(),
+          fillDeadline: 0,
+          exclusivityDeadline: 0,
+        };
+
+        await sePsp2.connect(user).approve(miroMigrator, sePSP2ToMigrate);
+
+        const bridgeTransaction = miroMigrator
+          .connect(user)
+          .migrateSePSP2toSeXYZAndBridge(
+            sePSP2ToMigrate,
+            destChainId,
+            ethers.ZeroAddress,
+            mockBridgeData,
+            mockBridgeData,
+            '0x',
+          );
+
+        expect(bridgeTransaction).to.emit(spokePool, acrossDepositEventName);
+
+        const beneficiary =
+          await getAcrossDepositEncodedBeneficiary(bridgeTransaction);
+
+        expect(beneficiary).to.equal(user.address.toLowerCase());
+      });
+
+      it('should revert if contract is paused', async () => {
+        const { user, miroMigrator, seXYZ, sePsp2, owner } = await loadFixture(
+          deployMigratorAndPrepareBridgingFixture,
+        );
+
+        // Pause
+        await miroMigrator.connect(owner).pause();
+
+        const sePSP2ToMigrate = await sePsp2.balanceOf(user);
+
+        // Migrate
+        const mockBridgeData = {
+          relayerFee: 0,
+          exclusiveRelayer: ethers.ZeroAddress,
+          quoteTimestamp: await time.latest(),
+          fillDeadline: 0,
+          exclusivityDeadline: 0,
+        };
+
+        await sePsp2.connect(user).approve(miroMigrator, sePSP2ToMigrate);
+
+        await expect(
+          miroMigrator
+            .connect(user)
+            .migrateSePSP2toSeXYZAndBridge(
+              sePSP2ToMigrate,
+              destChainId,
+              user.address,
+              mockBridgeData,
+              mockBridgeData,
+              '0x',
+            ),
+        ).to.be.revertedWithCustomError(miroMigrator, 'EnforcedPause');
+      });
+
+      it('should revert if dest chain is not supported', async () => {
+        const { user, miroMigrator, seXYZ, sePsp2 } = await loadFixture(
+          deployMigratorAndPrepareBridgingFixture,
+        );
+
+        const unsupportedDestChainId = 11;
+        const sePSP2ToMigrate = await sePsp2.balanceOf(user);
+
+        // Migrate
+        const mockBridgeData = {
+          relayerFee: 0,
+          exclusiveRelayer: ethers.ZeroAddress,
+          quoteTimestamp: await time.latest(),
+          fillDeadline: 0,
+          exclusivityDeadline: 0,
+        };
+
+        await sePsp2.connect(user).approve(miroMigrator, sePSP2ToMigrate);
+
+        await expect(
+          miroMigrator
+            .connect(user)
+            .migrateSePSP2toSeXYZAndBridge(
+              sePSP2ToMigrate,
+              unsupportedDestChainId,
+              user.address,
+              mockBridgeData,
+              mockBridgeData,
+              '0x',
+            ),
+        ).to.be.revertedWithCustomError(
+          miroMigrator,
+          'InvalidDestinationChainId',
+        );
+      });
+    });
 
     describe('bridgeSeXYZ', function () {
+      async function deployMigratorAndPrepareSeXYZBridgingFixture() {
+        const {
+          user,
+          miroMigrator,
+          xyz,
+          weth,
+          psp,
+          sePsp1,
+          sePsp2,
+          seXYZ,
+          owner,
+          spokePool,
+        } = await loadFixture(deployMigratorAndPrepareBridgingFixture);
+
+        // Get seXYZ for migration
+        const sePSP2ToMigrate = await sePsp2.balanceOf(user);
+        await sePsp2.connect(user).approve(miroMigrator, sePSP2ToMigrate);
+        await miroMigrator
+          .connect(user)
+          .migrateSePSP2toSeXYZ(sePSP2ToMigrate, 1, '0x');
+
+        return {
+          user,
+          miroMigrator,
+          xyz,
+          weth,
+          psp,
+          sePsp1,
+          sePsp2,
+          seXYZ,
+          owner,
+          spokePool,
+        };
+      }
+
       it('should cross-chain migrate seXYZ to seXYZ', async () => {
         const { user, miroMigrator, spokePool, seXYZ } = await loadFixture(
-          deployMigratorAndPrepareBridgingFixture,
+          deployMigratorAndPrepareSeXYZBridgingFixture,
         );
 
         const seXYZToMigrate = await seXYZ.balanceOf(user);
@@ -742,7 +941,7 @@ describe('MiroMigrator', function () {
 
       it('should cross-chain migrate seXYZ to seXYZ, with beneficiary set to zero address', async () => {
         const { user, miroMigrator, spokePool, seXYZ } = await loadFixture(
-          deployMigratorAndPrepareBridgingFixture,
+          deployMigratorAndPrepareSeXYZBridgingFixture,
         );
 
         const seXYZToMigrate = await seXYZ.balanceOf(user);
@@ -779,7 +978,7 @@ describe('MiroMigrator', function () {
 
       it('should revert if contract is paused', async () => {
         const { user, miroMigrator, seXYZ, owner } = await loadFixture(
-          deployMigratorAndPrepareBridgingFixture,
+          deployMigratorAndPrepareSeXYZBridgingFixture,
         );
 
         // Pause
@@ -814,7 +1013,7 @@ describe('MiroMigrator', function () {
 
       it('should revert if dest chain is not supported', async () => {
         const { user, miroMigrator, seXYZ } = await loadFixture(
-          deployMigratorAndPrepareBridgingFixture,
+          deployMigratorAndPrepareSeXYZBridgingFixture,
         );
 
         const unsupportedDestChainId = 11;

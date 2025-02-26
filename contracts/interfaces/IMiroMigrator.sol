@@ -88,6 +88,22 @@ interface IMiroMigrator {
                           BRIDGE
     //////////////////////////////////////////////////////////////*/
 
+    /// @notice Migrates sePSP2 to seXYZ and bridges seXYZ to another supported chain
+    /// @param sePSP2Amount Amount of sePSP2 to migrate
+    /// @param destChainId Destination chain to receive seXYZ on
+    /// @param beneficiary Address to receive seXYZ on destination chain
+    /// @param xyzBridgeData Struct containing data for performing cross-chain bridging of XYZ using Across Protocol
+    /// @param wethBridgeData Struct containing data for performing cross-chain bridging of WETH using Across Protocol
+    /// @param permitData Optional encoded sePSP permit data
+    function migrateSePSP2toSeXYZAndBridge(
+        uint256 sePSP2Amount,
+        uint256 destChainId,
+        address beneficiary,
+        BridgeData calldata xyzBridgeData,
+        BridgeData calldata wethBridgeData,
+        bytes calldata permitData
+    ) external;
+
     /// @notice Bridges seXYZ to another supported chain
     /// @param seXYZAmount Amount of seXYZ to migrate
     /// @param destChainId Destination chain to receive seXYZ on

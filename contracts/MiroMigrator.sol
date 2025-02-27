@@ -317,18 +317,14 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     function _unstakeSeXYZ(uint256 seXYZAmount) internal returns (uint256, uint256, uint256) {
         SE_XYZ.safeTransferFrom(msg.sender, address(this), seXYZAmount);
 
-        // the following withdraw request will have this id
+        // The following withdraw request will have this id
         uint256 withdrawRequestId = ISeXYZ(SE_XYZ).userVsNextID(address(this));
 
-        //Unstake seXYZ
+        // Unstake seXYZ
         ISeXYZ(SE_XYZ).requestWithdraw(seXYZAmount);
 
-        //withdraw seXYZ -> XYZ + WETH
-        ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
-
-        // just withdrawn
-        uint256 wethAmount = WETH.getBalance();
-        uint256 xyzAmount = XYZ.getBalance();
+        // Withdraw seXYZ -> XYZ + WETH
+        (uint256 wethAmount, uint256 xyzAmount) = ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
 
         return (withdrawRequestId, xyzAmount, wethAmount);
     }

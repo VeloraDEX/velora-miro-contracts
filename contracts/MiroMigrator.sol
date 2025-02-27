@@ -166,29 +166,13 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     ) external whenNotPaused {
         SE_PSP2.permit(permitData);
 
-        SE_PSP2.safeTransferFrom(msg.sender, address(this), sePSP2Amount);
-
-        /* Convert sePSP2 to seXYZ */
-
-        // the following withdraw request will have this id
-        int256 withdrawRequestId = ISePSP2(SE_PSP2).userVsNextID(address(this));
-
-        //Unstake sePSP2
-        ISePSP2(SE_PSP2).requestWithdraw(sePSP2Amount);
-
-        // withdraw sePSP2 -> PSP + WETH
-        ISePSP2(SE_PSP2).withdrawPSPAndWeth(withdrawRequestId, 0, 0);
-        // minPspAmount and minEthAmount are 0 so that minBptOut blocks the transaction
-        // minBptOut = sePSP2Amount - slippage
-
-        // just withdrawn
-        uint256 wethAmount = WETH.getBalance();
-        uint256 pspAmount = PSP.getBalance();
+        // Unstake sePSP2
+        (, uint256 pspAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount);
 
         // Burn PSP
         PSP.safeTransfer(BURN_ADDR, pspAmount);
 
-        // deposit XYZ + WETH -> seXYZ with msg.sender as beneficiary, PSP to XYZ is 1:1
+        // Deposit XYZ + WETH -> seXYZ with msg.sender as beneficiary, PSP to XYZ is 1:1
         ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
     }
 
@@ -197,7 +181,46 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IMiroMigrator
-    function migrateSeXYZAndBridge(
+    function migrateSePSP2toSeXYZAndBridge(
+        uint256 sePSP2Amount,
+        uint256 destChainId,
+        address beneficiary,
+        BridgeData calldata xyzBridgeData,
+        BridgeData calldata wethBridgeData,
+        bytes calldata permitData
+    ) external whenNotPaused {
+        // Make sure destination chain is supported
+        if (bridgeConfigs[destChainId].destChainId == 0) {
+            revert InvalidDestinationChainId();
+        }
+
+        if (beneficiary == address(0)) {
+            beneficiary = msg.sender;
+        }
+
+        SE_PSP2.permit(permitData);
+
+        (uint256 id, uint256 xyzAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount);
+
+        // Burn PSP
+        PSP.safeTransfer(BURN_ADDR, xyzAmount);
+
+        // Create the message hash
+        bytes memory message = abi.encode(
+            id,
+            xyzAmount - xyzBridgeData.relayerFee,
+            wethAmount - wethBridgeData.relayerFee,
+            beneficiary
+        );
+
+        // bridge XYZ
+        _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);
+        // bridge WETH
+        _bridgeAcross(wethAmount, true, destChainId, wethBridgeData, message);
+    }
+
+    /// @inheritdoc IMiroMigrator
+    function bridgeSeXYZ(
         uint256 seXYZAmount,
         uint256 destChainId,
         address beneficiary,
@@ -266,24 +289,42 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
                             INTERNAL
     //////////////////////////////////////////////////////////////*/
 
+    /// @notice Internal function to unstake sePSP2
+    /// @param sePSP2Amount sePSP2 amount to unstake
+    /// @return (withdrawRequestId, pspAmount, wethAmount) Withdrawal request id with received PSP and WETH amounts
+    function _unstakeSePSP2(uint256 sePSP2Amount) internal returns (uint256, uint256, uint256) {
+        SE_PSP2.safeTransferFrom(msg.sender, address(this), sePSP2Amount);
+
+        // The following withdraw request will have this id
+        int256 withdrawRequestId = ISePSP2(SE_PSP2).userVsNextID(address(this));
+
+        // Unstake sePSP2
+        ISePSP2(SE_PSP2).requestWithdraw(sePSP2Amount);
+
+        // Withdraw sePSP2 -> PSP + WETH
+        ISePSP2(SE_PSP2).withdrawPSPAndWeth(withdrawRequestId, 0, 0);
+
+        // Just withdrawn
+        uint256 wethAmount = WETH.getBalance();
+        uint256 pspAmount = PSP.getBalance();
+
+        return (uint256(withdrawRequestId), pspAmount, wethAmount);
+    }
+
     /// @notice Internal function to unstake seXYZ during cross-chain bridging
     /// @param seXYZAmount seXYZ amount to unstake
     /// @return (withdrawRequestId, xyzAmount, wethAmount) Withdrawal request id with received XYZ and WETH amounts
     function _unstakeSeXYZ(uint256 seXYZAmount) internal returns (uint256, uint256, uint256) {
         SE_XYZ.safeTransferFrom(msg.sender, address(this), seXYZAmount);
 
-        // the following withdraw request will have this id
+        // The following withdraw request will have this id
         uint256 withdrawRequestId = ISeXYZ(SE_XYZ).userVsNextID(address(this));
 
-        //Unstake seXYZ
+        // Unstake seXYZ
         ISeXYZ(SE_XYZ).requestWithdraw(seXYZAmount);
 
-        //withdraw seXYZ -> XYZ + WETH
-        ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
-
-        // just withdrawn
-        uint256 wethAmount = WETH.getBalance();
-        uint256 xyzAmount = XYZ.getBalance();
+        // Withdraw seXYZ -> XYZ + WETH
+        (uint256 xyzAmount, uint256 wethAmount) = ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
 
         return (withdrawRequestId, xyzAmount, wethAmount);
     }

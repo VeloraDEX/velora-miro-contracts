@@ -54,23 +54,43 @@ interface ISeXYZ is ITimeLockedERC20 {
     /// @param id Withdrawal request id
     /// @param minXyzAmount Minimum XYZ token amount to receive
     /// @param minEthAmount Minimum ETH amount to receive
-    function withdrawXYZAndEth(uint256 id, uint256 minXyzAmount, uint256 minEthAmount) external;
+    /// @return (xyzAmount, ethAmount) Amounts withdrawn
+    function withdrawXYZAndEth(
+        uint256 id,
+        uint256 minXyzAmount,
+        uint256 minEthAmount
+    ) external returns (uint256, uint256);
 
     /// @notice Withdraws XYZ and ETH requested by multiple withdrawal request id
     /// @param ids Withdrawal request ids
     /// @param minXyzAmount Minimum XYZ token amount to receive
     /// @param minEthAmount Minimum ETH amount to receive
-    function withdrawXYZAndEthMulti(uint256[] calldata ids, uint256 minXyzAmount, uint256 minEthAmount) external;
+    /// @return (xyzAmount, ethAmount) Amounts withdrawn
+    function withdrawXYZAndEthMulti(
+        uint256[] calldata ids,
+        uint256 minXyzAmount,
+        uint256 minEthAmount
+    ) external returns (uint256, uint256);
 
     /// @notice Withdraws XYZ and WETH requested by given withdrawal request id
     /// @param id Withdrawal request id
     /// @param minXyzAmount Minimum XYZ token amount to receive
     /// @param minWethAmount Minimum WETH amount to receive
-    function withdrawXYZAndWeth(uint256 id, uint256 minXyzAmount, uint256 minWethAmount) external;
+    /// @return (xyzAmount, wethAmount) Amounts withdrawn
+    function withdrawXYZAndWeth(
+        uint256 id,
+        uint256 minXyzAmount,
+        uint256 minWethAmount
+    ) external returns (uint256, uint256);
 
     /// @notice Withdraws XYZ and WETH requested by multiple withdrawal request id
     /// @param ids Withdrawal request ids
     /// @param minXyzAmount Minimum XYZ token amount to receive
     /// @param minWethAmount Minimum ETH amount to receive
-    function withdrawXYZAndWethMulti(uint256[] calldata ids, uint256 minXyzAmount, uint256 minWethAmount) external;
+    /// @return (xyzAmount, wethAmount) Amounts withdrawn
+    function withdrawXYZAndWethMulti(
+        uint256[] calldata ids,
+        uint256 minXyzAmount,
+        uint256 minWethAmount
+    ) external returns (uint256, uint256);
 }

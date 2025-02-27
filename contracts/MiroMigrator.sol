@@ -42,7 +42,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     address public immutable WETH;
 
     /// @notice Address to send burned tokens to
-    address private constant BURN_ADDR = 0x000000000000000000000000000000000000dEaD;
+    // TODO: temporary not a constant to be overridden in constructor
+    address public BURN_ADDR = 0x000000000000000000000000000000000000dEaD;
 
     /// @notice seXYZ staked token address
     address public immutable SE_XYZ;
@@ -82,6 +83,9 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         PSP = ISePSP2(SE_PSP2).PSP();
         XYZ = ISeXYZ(SE_XYZ).XYZ();
         WETH = ISeXYZ(SE_XYZ).WETH();
+
+        // TODO: temporary to prevent burning PSP for test tokens
+        BURN_ADDR = address(this);
 
         SPOKE_POOL = spokePool;
 
@@ -398,6 +402,11 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         BridgeData memory bridgeData,
         bytes memory message
     ) internal {
+        // TODO: temporary XYZ bridging with Across is not available
+        if (!isWeth) {
+            return;
+        }
+
         if (isWeth) {
             WETH.safeApprove(address(SPOKE_POOL), amount);
         } else {

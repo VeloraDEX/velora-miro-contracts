@@ -155,6 +155,14 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             info.wethReceived = true;
         }
 
+        // TODO: to overcome the issue with unsupported bridging of XYZ on Across
+        // by default XYZ is received (as we lock it on src chain), only WETH bridge is required
+        info.xyzReceived = true;
+        allocatedTokens[XYZ] += xyzAmount;
+
+        // this contract should have enough balance of XYZ
+        require(XYZ.getBalance() >= xyzAmount, "Insufficient XYZ balance");
+
         // 3. If both tokens are now received, we can consider it as EXECUTED
         if (info.xyzReceived && info.wethReceived) {
             allocatedTokens[XYZ] -= info.xyzAmount;

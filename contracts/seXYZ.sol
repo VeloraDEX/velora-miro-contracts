@@ -141,47 +141,63 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc ISeXYZ
-    function withdrawXYZAndEth(uint256 id, uint256 minXYZAmount, uint256 minEthAmount) external {
+    function withdrawXYZAndEth(
+        uint256 id,
+        uint256 minXYZAmount,
+        uint256 minEthAmount
+    ) external returns (uint256 ethAmount, uint256 xyzAmount) {
         uint256 bptAmount = _withdraw(id);
-        (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, false);
+        (ethAmount, xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, false);
 
         XYZ.safeTransfer(msg.sender, xyzAmount);
         msg.sender.safeTransferETH(ethAmount);
     }
 
     /// @inheritdoc ISeXYZ
-    function withdrawXYZAndWeth(uint256 id, uint256 minXYZAmount, uint256 minEthAmount) external {
+    function withdrawXYZAndWeth(
+        uint256 id,
+        uint256 minXYZAmount,
+        uint256 minEthAmount
+    ) external returns (uint256 wethAmount, uint256 xyzAmount) {
         uint256 bptAmount = _withdraw(id);
-        (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, true);
+        (wethAmount, xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, true);
 
         XYZ.safeTransfer(msg.sender, xyzAmount);
-        WETH.safeTransfer(msg.sender, ethAmount);
+        WETH.safeTransfer(msg.sender, wethAmount);
     }
 
     /// @inheritdoc ISeXYZ
-    function withdrawXYZAndEthMulti(uint256[] calldata ids, uint256 minXyzAmount, uint256 minEthAmount) external {
+    function withdrawXYZAndEthMulti(
+        uint256[] calldata ids,
+        uint256 minXyzAmount,
+        uint256 minEthAmount
+    ) external returns (uint256 ethAmount, uint256 xyzAmount) {
         uint256 bptAmount;
         for (uint8 i; i < ids.length; i++) {
             bptAmount += _withdraw(ids[i]);
         }
 
-        (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minXyzAmount, minEthAmount, false);
+        (ethAmount, xyzAmount) = _exitPool(bptAmount, minXyzAmount, minEthAmount, false);
 
         XYZ.safeTransfer(msg.sender, xyzAmount);
         msg.sender.safeTransferETH(ethAmount);
     }
 
     /// @inheritdoc ISeXYZ
-    function withdrawXYZAndWethMulti(uint256[] calldata ids, uint256 minXyzAmount, uint256 minWethAmount) external {
+    function withdrawXYZAndWethMulti(
+        uint256[] calldata ids,
+        uint256 minXyzAmount,
+        uint256 minWethAmount
+    ) external returns (uint256 wethAmount, uint256 xyzAmount) {
         uint256 bptAmount;
         for (uint8 i; i < ids.length; i++) {
             bptAmount += _withdraw(ids[i]);
         }
 
-        (uint256 ethAmount, uint256 xyzAmount) = _exitPool(bptAmount, minXyzAmount, minWethAmount, true);
+        (wethAmount, xyzAmount) = _exitPool(bptAmount, minXyzAmount, minWethAmount, true);
 
         XYZ.safeTransfer(msg.sender, xyzAmount);
-        WETH.safeTransfer(msg.sender, ethAmount);
+        WETH.safeTransfer(msg.sender, wethAmount);
     }
 
     /*//////////////////////////////////////////////////////////////

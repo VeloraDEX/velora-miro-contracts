@@ -54,7 +54,7 @@ interface ISeXYZ is ITimeLockedERC20 {
     /// @param id Withdrawal request id
     /// @param minXyzAmount Minimum XYZ token amount to receive
     /// @param minEthAmount Minimum ETH amount to receive
-    /// @return (ethAmount, xyzAmount) Amounts withdrawn
+    /// @return (xyzAmount, ethAmount) Amounts withdrawn
     function withdrawXYZAndEth(
         uint256 id,
         uint256 minXyzAmount,
@@ -65,7 +65,7 @@ interface ISeXYZ is ITimeLockedERC20 {
     /// @param ids Withdrawal request ids
     /// @param minXyzAmount Minimum XYZ token amount to receive
     /// @param minEthAmount Minimum ETH amount to receive
-    /// @return (ethAmount, xyzAmount) Amounts withdrawn
+    /// @return (xyzAmount, ethAmount) Amounts withdrawn
     function withdrawXYZAndEthMulti(
         uint256[] calldata ids,
         uint256 minXyzAmount,
@@ -76,7 +76,7 @@ interface ISeXYZ is ITimeLockedERC20 {
     /// @param id Withdrawal request id
     /// @param minXyzAmount Minimum XYZ token amount to receive
     /// @param minWethAmount Minimum WETH amount to receive
-    /// @return (wethAmount, xyzAmount) Amounts withdrawn
+    /// @return (xyzAmount, wethAmount) Amounts withdrawn
     function withdrawXYZAndWeth(
         uint256 id,
         uint256 minXyzAmount,
@@ -87,7 +87,7 @@ interface ISeXYZ is ITimeLockedERC20 {
     /// @param ids Withdrawal request ids
     /// @param minXyzAmount Minimum XYZ token amount to receive
     /// @param minWethAmount Minimum ETH amount to receive
-    /// @return (wethAmount, xyzAmount) Amounts withdrawn
+    /// @return (xyzAmount, wethAmount) Amounts withdrawn
     function withdrawXYZAndWethMulti(
         uint256[] calldata ids,
         uint256 minXyzAmount,

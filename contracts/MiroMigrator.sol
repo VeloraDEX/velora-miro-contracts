@@ -324,7 +324,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         ISeXYZ(SE_XYZ).requestWithdraw(seXYZAmount);
 
         // Withdraw seXYZ -> XYZ + WETH
-        (uint256 wethAmount, uint256 xyzAmount) = ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
+        (uint256 xyzAmount, uint256 wethAmount) = ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
 
         return (withdrawRequestId, xyzAmount, wethAmount);
     }

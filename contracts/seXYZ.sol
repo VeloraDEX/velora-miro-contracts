@@ -145,7 +145,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         uint256 id,
         uint256 minXYZAmount,
         uint256 minEthAmount
-    ) external returns (uint256 ethAmount, uint256 xyzAmount) {
+    ) external returns (uint256 xyzAmount, uint256 ethAmount) {
         uint256 bptAmount = _withdraw(id);
         (ethAmount, xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, false);
 
@@ -158,7 +158,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         uint256 id,
         uint256 minXYZAmount,
         uint256 minEthAmount
-    ) external returns (uint256 wethAmount, uint256 xyzAmount) {
+    ) external returns (uint256 xyzAmount, uint256 wethAmount) {
         uint256 bptAmount = _withdraw(id);
         (wethAmount, xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, true);
 
@@ -171,7 +171,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         uint256[] calldata ids,
         uint256 minXyzAmount,
         uint256 minEthAmount
-    ) external returns (uint256 ethAmount, uint256 xyzAmount) {
+    ) external returns (uint256 xyzAmount, uint256 ethAmount) {
         uint256 bptAmount;
         for (uint8 i; i < ids.length; i++) {
             bptAmount += _withdraw(ids[i]);
@@ -188,7 +188,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         uint256[] calldata ids,
         uint256 minXyzAmount,
         uint256 minWethAmount
-    ) external returns (uint256 wethAmount, uint256 xyzAmount) {
+    ) external returns (uint256 xyzAmount, uint256 wethAmount) {
         uint256 bptAmount;
         for (uint8 i; i < ids.length; i++) {
             bptAmount += _withdraw(ids[i]);

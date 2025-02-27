@@ -120,13 +120,38 @@ interface IMiroMigrator {
         bytes calldata permitData
     ) external;
 
+    /// @notice Bridges both XYZ and WETH and then stakes to seXYZ on another supported chain
+    /// @param xyzAmount The amount of XYZ tokens to stake
+    /// @param wethAmount The amount of WETH tokens to bridge
+    /// @param beneficiary Address to receive seXYZ on destination chain
+    /// @param xyzBridgeData Struct containing data for performing cross-chain bridging of XYZ using Across Protocol
+    /// @param wethBridgeData Struct containing data for performing cross-chain bridging of WETH using Across Protocol
+    /// @param permitData Optional encoded XYZ permit data
+    function stakeXYZAndBridge(
+        uint256 xyzAmount,
+        uint256 wethAmount,
+        uint256 destChainId,
+        address beneficiary,
+        BridgeData calldata xyzBridgeData,
+        BridgeData calldata wethBridgeData,
+        bytes calldata permitData
+    ) external payable;
+
     /*//////////////////////////////////////////////////////////////
                               RECLAIM
     //////////////////////////////////////////////////////////////*/
 
-    /// @notice Allows owner to send contract's seXYZ balance to a given address
+    /// @notice Allows owner to send contract's XYZ balance to a given address
     ///         For emergency use only
     function reClaimXYZ(address to) external;
+
+    /// @notice Allows owner to send contract's WETH balance to a given address
+    ///         For WETH withdrawal from stakeXYZAndBridge
+    function reClaimWETH(address to) external;
+
+    /// @notice Allows owner to send contract's ETH balance to a given address
+    ///         For ETH withdrawal from stakeXYZAndBridge
+    function reClaimETH(address to) external;
 
     /*//////////////////////////////////////////////////////////////
                               ADMIN

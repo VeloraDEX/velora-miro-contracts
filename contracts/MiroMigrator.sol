@@ -285,8 +285,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             if (msg.value != wethAmount) {
                 revert InsufficientMsgValue();
             }
+            WETH.deposit();
         } else {
-            // can be claimed with reclaimWETH by owner later
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
         }
 

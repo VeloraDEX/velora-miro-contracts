@@ -310,13 +310,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IMiroMigrator
-    function reClaimXYZ(address to) external onlyOwner {
-        XYZ.safeTransfer(to, XYZ.getBalance());
-    }
-
-    /// @inheritdoc IMiroMigrator
-    function reClaimWETH(address to) external onlyOwner {
-        WETH.safeTransfer(to, WETH.getBalance());
+    function reClaimERC20(address token, address to) external onlyOwner {
+        token.safeTransfer(to, token.getBalance());
     }
 
     /// @inheritdoc IMiroMigrator

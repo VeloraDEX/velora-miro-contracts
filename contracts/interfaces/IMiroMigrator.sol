@@ -141,13 +141,9 @@ interface IMiroMigrator {
                               RECLAIM
     //////////////////////////////////////////////////////////////*/
 
-    /// @notice Allows owner to send contract's XYZ balance to a given address
+    /// @notice Allows owner to send contracts ERC20's balance to a given address
     ///         For emergency use only
-    function reClaimXYZ(address to) external;
-
-    /// @notice Allows owner to send contract's WETH balance to a given address
-    ///         For WETH withdrawal from stakeXYZAndBridge
-    function reClaimWETH(address to) external;
+    function reClaimERC20(address token, address to) external;
 
     /// @notice Allows owner to send contract's ETH balance to a given address
     ///         For ETH withdrawal from stakeXYZAndBridge

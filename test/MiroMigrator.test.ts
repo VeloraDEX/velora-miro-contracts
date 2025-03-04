@@ -649,7 +649,7 @@ describe('MiroMigrator', function () {
     });
   });
 
-  describe.only('Bridge', function () {
+  describe('Bridge', function () {
     const acrossDepositEventName = 'FundsDeposited';
 
     async function deployMigratorAndPrepareBridgingFixture() {

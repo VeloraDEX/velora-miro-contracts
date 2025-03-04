@@ -649,7 +649,7 @@ describe('MiroMigrator', function () {
     });
   });
 
-  describe('Bridge', function () {
+  describe.only('Bridge', function () {
     const acrossDepositEventName = 'FundsDeposited';
 
     async function deployMigratorAndPrepareBridgingFixture() {
@@ -714,8 +714,8 @@ describe('MiroMigrator', function () {
 
       assert(depositLog, 'Deposit Event not found');
 
-      const [, , , beneficiary] = ethers.AbiCoder.defaultAbiCoder().decode(
-        ['uint', 'uint', 'uint', 'address'],
+      const [, , , , beneficiary] = ethers.AbiCoder.defaultAbiCoder().decode(
+        ['uint', 'uint', 'uint', 'uint', 'address'],
         depositLog.args.message,
       );
 

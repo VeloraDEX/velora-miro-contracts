@@ -169,7 +169,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         SE_PSP2.permit(permitData);
 
         // Unstake sePSP2
-        (, uint256 pspAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount);
+        (uint256 pspAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount);
 
         // Burn PSP
         PSP.safeTransfer(BURN_ADDR, pspAmount);
@@ -213,10 +213,12 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
         }
 
-        // Create the message hash
-        // TODO: using block.timestamp instead of requestWithdrawId, check if it is a valid solution
-        bytes memory message = abi.encode(
-            block.timestamp,
+        // Get ID for the bridge message
+        uint256 id = ISeXYZ(SE_XYZ).useNextId(beneficiary);
+
+        // Encode the message
+        bytes memory message = _encodeBridgeMessage(
+            id,
             xyzAmount - xyzBridgeData.relayerFee,
             wethAmount - wethBridgeData.relayerFee,
             beneficiary
@@ -248,13 +250,16 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
         SE_PSP2.permit(permitData);
 
-        (uint256 id, uint256 xyzAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount);
+        (uint256 xyzAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount);
+
+        // Get ID for the bridge message
+        uint256 id = ISeXYZ(SE_XYZ).useNextId(beneficiary);
 
         // Burn PSP
         PSP.safeTransfer(BURN_ADDR, xyzAmount);
 
-        // Create the message hash
-        bytes memory message = abi.encode(
+        // Encode the message
+        bytes memory message = _encodeBridgeMessage(
             id,
             xyzAmount - xyzBridgeData.relayerFee,
             wethAmount - wethBridgeData.relayerFee,
@@ -289,8 +294,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
         (uint256 id, uint256 xyzAmount, uint256 wethAmount) = _unstakeSeXYZ(seXYZAmount);
 
-        // Create the message hash
-        bytes memory message = abi.encode(
+        // Encode the message
+        bytes memory message = _encodeBridgeMessage(
             id,
             xyzAmount - xyzBridgeData.relayerFee,
             wethAmount - wethBridgeData.relayerFee,
@@ -340,7 +345,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /// @notice Internal function to unstake sePSP2
     /// @param sePSP2Amount sePSP2 amount to unstake
     /// @return (withdrawRequestId, pspAmount, wethAmount) Withdrawal request id with received PSP and WETH amounts
-    function _unstakeSePSP2(uint256 sePSP2Amount) internal returns (uint256, uint256, uint256) {
+    function _unstakeSePSP2(uint256 sePSP2Amount) internal returns (uint256, uint256) {
         SE_PSP2.safeTransferFrom(msg.sender, address(this), sePSP2Amount);
 
         // The following withdraw request will have this id
@@ -356,7 +361,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         uint256 wethAmount = WETH.getBalance();
         uint256 pspAmount = PSP.getBalance();
 
-        return (uint256(withdrawRequestId), pspAmount, wethAmount);
+        return (pspAmount, wethAmount);
     }
 
     /// @notice Internal function to unstake seXYZ during cross-chain bridging
@@ -375,6 +380,21 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         (uint256 xyzAmount, uint256 wethAmount) = ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
 
         return (withdrawRequestId, xyzAmount, wethAmount);
+    }
+
+    /// @notice Internal function to encode bridge staking message
+    /// @param id Staking ID
+    /// @param xyzAmount Amount of XYZ to bridge and stake
+    /// @param wethAmount Amount of WETH to bridge and stake
+    /// @param beneficiary Staking beneficiary
+    /// @return message Encoded data for BridgeStaking contract, including chain ID
+    function _encodeBridgeMessage(
+        uint256 id,
+        uint256 xyzAmount,
+        uint256 wethAmount,
+        address beneficiary
+    ) internal view returns (bytes memory message) {
+        return abi.encode(id, block.chainid, xyzAmount, wethAmount, beneficiary);
     }
 
     /// @notice Internal function to deposit funds to Across Spoke Pool during cross-chain bridging

@@ -290,7 +290,6 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
             toInternalBalance: false
         });
 
-        BPT.safeApprove(BALANCER_VAULT, bptAmount);
         IBalancerVault(BALANCER_VAULT).exitPool(
             WETH20_XYZ80_POOL_ID,
             address(this),

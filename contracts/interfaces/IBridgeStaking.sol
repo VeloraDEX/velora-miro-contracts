@@ -51,21 +51,10 @@ interface IBridgeStaking is IAcrossMessageHandler {
     error StakingNotStarted();
 
     /*//////////////////////////////////////////////////////////////
-                                WITHDRAWAL
-    //////////////////////////////////////////////////////////////*/
-
-    /// @notice Allows the beneficiary to withdraw any tokens that have
-    ///         already arrived while it's still "PENDING" (i.e., not both tokens arrived).
-    ///         This is useful if bridging is partially complete or stuck,
-    ///         but the beneficiary still wants to claim what arrived.
-    /// @param updatedMessage The same message used in handleV3AcrossMessage
-    function withdrawPendingFundsByBeneficiary(bytes calldata updatedMessage) external;
-
-    /*//////////////////////////////////////////////////////////////
                                 ADMIN
     //////////////////////////////////////////////////////////////*/
 
-    /// @notice Allows the owner to "rescue" any tokens that have been received
+    /// @notice Allows the beneficiary or the owner to "rescue" any tokens that have been received
     ///         while the transfer is still "PENDING", sending them to the beneficiary
     /// @param updatedMessage The same message used in handleV3AcrossMessage
     function rescuePendingFunds(bytes calldata updatedMessage) external;

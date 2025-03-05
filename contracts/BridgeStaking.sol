@@ -173,53 +173,22 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     }
 
     /*//////////////////////////////////////////////////////////////
-                                WITHDRAWAL
-    //////////////////////////////////////////////////////////////*/
-
-    /// @inheritdoc IBridgeStaking
-    function withdrawPendingFundsByBeneficiary(bytes calldata updatedMessage) external {
-        bytes32 key = keccak256(updatedMessage);
-        Staking storage info = stakingData[key];
-
-        // Make sure funds belong to msg.sender
-        if (info.beneficiary != msg.sender) {
-            revert UnauthorizedMsgSender();
-        }
-
-        // Make sure staking has not been executed
-        if (info.xyzReceived && info.wethReceived) {
-            revert StakingAlreadyExecuted();
-        }
-
-        // If XYZ was received, transfer it out
-        if (info.xyzReceived) {
-            // Reset the flag so it won't be withdrawn again
-            info.xyzReceived = false;
-            allocatedTokens[XYZ] -= info.xyzAmount;
-            XYZ.safeTransfer(info.beneficiary, info.xyzAmount);
-        }
-
-        // If WETH was received, transfer it out
-        if (info.wethReceived) {
-            // Reset the flag so it won't be withdrawn again
-            info.wethReceived = false;
-            allocatedTokens[WETH] -= info.wethAmount;
-            WETH.safeTransfer(info.beneficiary, info.wethAmount);
-        }
-    }
-
-    /*//////////////////////////////////////////////////////////////
                               ADMIN
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IBridgeStaking
-    function rescuePendingFunds(bytes calldata updatedMessage) external onlyOwner {
+    function rescuePendingFunds(bytes calldata updatedMessage) external {
         bytes32 key = keccak256(updatedMessage);
         Staking storage info = stakingData[key];
 
         // Make sure there is staking data
         if (info.beneficiary == address(0)) {
             revert StakingNotStarted();
+        }
+
+        // Make sure msg.sender is either beneficiary or owner
+        if (info.beneficiary != msg.sender && owner() != msg.sender) {
+            revert UnauthorizedMsgSender();
         }
 
         // Make sure staking has not been executed

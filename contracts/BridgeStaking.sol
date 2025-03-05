@@ -164,11 +164,9 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             WETH.safeApprove(address(SE_XYZ), info.wethAmount);
 
             ISeXYZ(SE_XYZ).depositXYZAndWeth(info.xyzAmount, info.wethAmount, 2, info.beneficiary, "");
-
-            return true; // EXECUTED
         }
 
-        // Otherwise it's still PENDING
+        // staking is PENDING or EXECUTED
         return true;
     }
 

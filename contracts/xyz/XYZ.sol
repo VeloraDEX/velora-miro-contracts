@@ -2,72 +2,103 @@
 pragma solidity 0.8.28;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
-import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Capped.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
+import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/introspection/IERC165.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
+import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 
-contract XYZ is IERC165, ERC20, ERC20Capped, ERC20Permit, ERC20Burnable {
-    event MinterChanged(address minter, address newMinter);
+contract XYZ is IERC165, Ownable, ERC20, ERC20Burnable, ERC20Permit {
+    using SafeTransferLib for address;
 
-    address public minter;
-    uint256 public mintingAllowedAfter;
-    uint256 public minimumTimeBetweenMints = 1 days * 365;
+    // Events for tracking operations
+    event TokensMinted(address indexed to, uint256 amount);
+    event TokenRecovered(address indexed token, uint256 amount, address indexed to);
 
-    uint256 public constant mintCap = 2;
+    // Custom errors
+    error MintingTimelockActive();
+    error ZeroAddressNotAllowed();
+    error AnnualMintLimitExceeded();
+    error CannotRecoverBaseToken();
 
-    constructor(
-        uint256 cap,
-        address _account,
-        address _minter,
-        uint256 _mintingAllowedAfter
-    )
-        ERC20("XYZToken", "XYZ")
-        ERC20Capped(cap * (10**decimals()))
-        ERC20Permit("XYZToken")
-    {
-        _mint(_account, cap * (10**decimals()));
-        minter = _minter;
-        emit MinterChanged(address(0), minter);
-        mintingAllowedAfter = _mintingAllowedAfter;
+    // Constants
+    uint256 public constant MINT_COOLDOWN = 1 days * 365;
+    uint256 public constant MINT_CAP = 2;
+    
+    // Initial token supply: 2 billion tokens with 18 decimals
+    uint256 public constant INITIAL_SUPPLY = 2_000_000_000 * 10**18; // 2 billion tokens
+    
+    // Hardcoded mint start date: November 15, 2025
+    uint256 public constant MINT_UNLOCK_TIMESTAMP = 1763047200; // Timestamp for Nov 15, 2025, 00:00:00 UTC
+    
+    // Next minting allowed timestamp, starts with hardcoded value
+    uint256 public mintingAllowedAfter = MINT_UNLOCK_TIMESTAMP;
+
+    /**
+     * @notice Constructor that initializes the token with its fixed initial supply
+     */
+    constructor() ERC20("XYZToken", "XYZ") ERC20Permit("XYZToken") Ownable(msg.sender) {
+        // mint the initial supply to the deployer
+        _mint(msg.sender, INITIAL_SUPPLY);
     }
 
-    function mint(address dst, uint256 amount) external {
-        require(msg.sender == minter, "PSP::mint: only the minter can mint");
-        require(
-            block.timestamp >= mintingAllowedAfter,
-            "PSP::mint: minting not allowed yet"
-        );
-
-        // record the mint
-        mintingAllowedAfter = block.timestamp + minimumTimeBetweenMints;
-
-        // mint the amount
-        require(
-            amount <= (totalSupply() * mintCap) / 100,
-            "PSP::mint: exceeded mint cap"
-        );
-        // transfer the amount to the recipient
-        _mint(dst, amount);
+    /**
+     * @notice Calculate the maximum amount of tokens that can be minted
+     * @dev Based on the current total supply and MINT_CAP percentage
+     * @return maxMintAmount The maximum amount of tokens that can be minted (2% of total supply)
+     */
+    function getMaxMintAmount() public view returns (uint256) {
+        return (totalSupply() * MINT_CAP) / 100;
     }
 
-    function _update(
-        address from,
-        address to,
-        uint256 value
-    ) internal override(ERC20, ERC20Capped) {
-        super._update(from, to, value);
+    /**
+     * @notice Mint new tokens
+     * @dev Only callable by owner, minting limited to 2% per year
+     * @param _dst Address to mint tokens to
+     * @param _amount Amount of tokens to mint
+     */
+    function mint(address _dst, uint256 _amount) external onlyOwner {
+        if (_dst == address(0)) revert ZeroAddressNotAllowed();
+        if (block.timestamp < mintingAllowedAfter) revert MintingTimelockActive();
+        if (_amount > getMaxMintAmount()) revert AnnualMintLimitExceeded();
+
+        // record the mint time & mint the amount
+        mintingAllowedAfter = block.timestamp + MINT_COOLDOWN;
+        _mint(_dst, _amount);
+
+        emit TokensMinted(_dst, _amount);
     }
 
-    function supportsInterface(bytes4 _interfaceId)
-        external
-        pure
-        returns (bool)
-    {
+    /**
+     * @notice Recover ERC20 tokens accidentally sent to this contract
+     * @dev Only callable by owner
+     * @param _token Address of the token to recover
+     * @param _to Address to send recovered tokens to
+     * @param _amount Amount of tokens to recover
+     */
+    function recoverERC20(address _token, address _to, uint256 _amount) external onlyOwner {
+        if (_token == address(0)) revert ZeroAddressNotAllowed();
+        // Prevent recovering the base token (XYZ)
+        if (_token == address(this)) revert CannotRecoverBaseToken();
+        
+        // Transfer the tokens to the specified address
+        _token.safeTransfer(_to, _amount);
+        
+        // Emit event for transparency
+        emit TokenRecovered(_token, _amount, _to);
+    }
+
+    /**
+     * @notice Check if this contract supports a given interface
+     * @param _interfaceId The interface identifier to check
+     * @return True if the contract supports the interface, false otherwise
+     */
+    function supportsInterface(bytes4 _interfaceId) external pure returns (bool) {
         return
             _interfaceId == type(IERC165).interfaceId ||
-            _interfaceId == type(ERC20Permit).interfaceId ||
-            _interfaceId == type(ERC20).interfaceId ||
-            _interfaceId == type(ERC20Capped).interfaceId;
+            _interfaceId == type(IERC20).interfaceId ||
+            _interfaceId == type(IERC20Permit).interfaceId;
     }
 }

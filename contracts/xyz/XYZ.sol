@@ -38,10 +38,14 @@ contract XYZ is IERC165, Ownable, ERC20, ERC20Burnable, ERC20Permit {
 
     /**
      * @notice Constructor that initializes the token with its fixed initial supply
+     * @param _owner Address that will be set as the owner and receive the initial supply
      */
-    constructor() ERC20("XYZToken", "XYZ") ERC20Permit("XYZToken") Ownable(msg.sender) {
-        // mint the initial supply to the deployer
-        _mint(msg.sender, INITIAL_SUPPLY);
+    constructor(address _owner) ERC20("XYZToken", "XYZ") ERC20Permit("XYZToken") Ownable(_owner) {
+        // Revert if owner is zero address
+        if (_owner == address(0)) revert ZeroAddressNotAllowed();
+        
+        // mint the initial supply to the specified owner
+        _mint(_owner, INITIAL_SUPPLY);
     }
 
     /**

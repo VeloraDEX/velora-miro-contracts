@@ -51,7 +51,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     ///         - One for WETH
     mapping(bytes32 hash => Staking data) public stakingData;
 
-    /// @notice Total amount of tokens that have been received but not yet allocated
+    /// @notice Total amount of tokens that have been received and allocated to pending staking
     mapping(address token => uint256 amount) public allocatedTokens;
 
     /*//////////////////////////////////////////////////////////////

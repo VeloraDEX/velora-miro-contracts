@@ -224,10 +224,12 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             beneficiary
         );
 
-        // bridge XYZ
+        // Bridge XYZ
         _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);
-        // bridge WETH
+        // Bridge WETH
         _bridgeAcross(wethAmount, true, destChainId, wethBridgeData, message);
+
+        emit StakeBridgingInitiated(xyzAmount, wethAmount, destChainId, message);
     }
 
     /// @inheritdoc IMiroMigrator
@@ -266,10 +268,12 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             beneficiary
         );
 
-        // bridge XYZ
+        // Bridge XYZ
         _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);
-        // bridge WETH
+        // Bridge WETH
         _bridgeAcross(wethAmount, true, destChainId, wethBridgeData, message);
+
+        emit StakeBridgingInitiated(xyzAmount, wethAmount, destChainId, message);
     }
 
     /// @inheritdoc IMiroMigrator
@@ -302,10 +306,12 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             beneficiary
         );
 
-        // bridge XYZ
+        // Bridge XYZ
         _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);
-        // bridge WETH
+        // Bridge WETH
         _bridgeAcross(wethAmount, true, destChainId, wethBridgeData, message);
+
+        emit StakeBridgingInitiated(xyzAmount, wethAmount, destChainId, message);
     }
 
     /*//////////////////////////////////////////////////////////////

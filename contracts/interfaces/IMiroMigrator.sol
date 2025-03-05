@@ -41,6 +41,17 @@ interface IMiroMigrator {
     error InvalidDestinationChainId();
 
     /*//////////////////////////////////////////////////////////////
+                             EVENTS
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Stake bridging has been initiated with deposits to Across Pool
+    /// @param xyzAmount XYZ amount to bridge & stake
+    /// @param wethAmount WETH amount to bridge & stake
+    /// @param destChainId Destination chain
+    /// @param message Encoded message for `handleAcrossMessage`
+    event StakeBridgingInitiated(uint256 xyzAmount, uint256 wethAmount, uint256 destChainId, bytes message);
+
+    /*//////////////////////////////////////////////////////////////
                               MIGRATE
     //////////////////////////////////////////////////////////////*/
 

@@ -44,6 +44,10 @@ interface IMiroMigrator {
                              EVENTS
     //////////////////////////////////////////////////////////////*/
 
+    /// @notice PSP to XYZ migration completed
+    /// @param amount Amount of PSP tokens migrated to XYZ
+    event Migrated(uint256 amount);
+
     /// @notice Stake bridging has been initiated with deposits to Across Pool
     /// @param xyzAmount XYZ amount to bridge & stake
     /// @param wethAmount WETH amount to bridge & stake

@@ -106,6 +106,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
         PSP.safeTransferFrom(msg.sender, BURN_ADDR, pspAmount);
         XYZ.safeTransfer(msg.sender, pspAmount);
+
+        emit Migrated(pspAmount);
     }
 
     /// @inheritdoc IMiroMigrator
@@ -114,6 +116,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
         SE_PSP1.safeTransferFrom(msg.sender, BURN_ADDR, sePSP1Amount);
         XYZ.safeTransfer(msg.sender, sePSP1Amount);
+
+        emit Migrated(sePSP1Amount);
     }
 
     /// @inheritdoc IMiroMigrator
@@ -136,6 +140,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
             ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
         }
+
+        emit Migrated(pspAmount);
     }
 
     /// @inheritdoc IMiroMigrator
@@ -158,6 +164,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
             ISeXYZ(SE_XYZ).depositXYZAndWeth(sePSP1Amount, wethAmount, minBptOut, msg.sender, "");
         }
+
+        emit Migrated(sePSP1Amount);
     }
 
     /// @inheritdoc IMiroMigrator
@@ -176,6 +184,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
         // Deposit XYZ + WETH -> seXYZ with msg.sender as beneficiary, PSP to XYZ is 1:1
         ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
+
+        emit Migrated(pspAmount);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -259,6 +269,9 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
         // Burn PSP
         PSP.safeTransfer(BURN_ADDR, xyzAmount);
+
+        // Emit Migrated event
+        emit Migrated(xyzAmount);
 
         // Encode the message
         bytes memory message = _encodeBridgeMessage(

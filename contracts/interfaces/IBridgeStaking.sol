@@ -84,6 +84,17 @@ interface IBridgeStaking is IAcrossMessageHandler {
         bytes message
     );
 
+    /// @notice Emitted instead of reverting when received amount from deposit doesn't match staking amount
+    /// @param receivedAmount Amount received from deposit
+    /// @param expectedAmount Staking amount from encoded message
+    /// @param message Encoded message for `handleAcrossMessage`
+
+    event MessageStakingAmountsMismatch(uint256 receivedAmount, uint256 expectedAmount, bytes message);
+
+    /// @notice Emitted instead of reverting when staking is already executed
+    /// @param message Encoded message for `handleAcrossMessage`
+    event MessageStakingAlreadyExecuted(bytes message);
+
     /*//////////////////////////////////////////////////////////////
                                 ADMIN
     //////////////////////////////////////////////////////////////*/

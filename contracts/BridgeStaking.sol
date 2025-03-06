@@ -132,16 +132,21 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             info.beneficiary = beneficiary;
         }
 
-        // If both tokens are already received, we consider it "EXECUTED"
-        // and do not process further. But let's double-check to avoid overwriting anything.
+        // If both tokens are already received, we consider it "EXECUTED" and do not process further.
         if (info.xyzReceived && info.wethReceived) {
-            return false; // It's already "EXECUTED"
+            // Emit instead of reverting
+            emit MessageStakingAlreadyExecuted(updatedMessage);
+
+            return false;
         }
 
         // 2. Check amounts based on whether it's XYZ or WETH
         if (receivedToken == XYZ) {
             // Must match the XYZAmount
             if (receivedAmount != info.xyzAmount) {
+                // Emit instead of reverting
+                emit MessageStakingAmountsMismatch(receivedAmount, info.xyzAmount, updatedMessage);
+
                 return false;
             }
             allocatedTokens[XYZ] += receivedAmount;
@@ -149,6 +154,9 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         } else {
             // Must match the WETHAmount
             if (receivedAmount != info.wethAmount) {
+                // Emit instead of reverting
+                emit MessageStakingAmountsMismatch(receivedAmount, info.wethAmount, updatedMessage);
+
                 return false;
             }
             allocatedTokens[WETH] += receivedAmount;

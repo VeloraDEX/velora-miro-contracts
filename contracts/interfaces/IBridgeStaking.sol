@@ -60,7 +60,7 @@ interface IBridgeStaking is IAcrossMessageHandler {
     /// @param wethAmount WETH amount to bridge & stake
     /// @param wethReceived true in case WETH was received, false in case XYZ
     /// @param sourceChainId Source chain
-    /// @param message Encoded message for
+    /// @param message Encoded message for `handleAcrossMessage`
     event StakeBridgingPending(
         address indexed user,
         uint256 indexed xyzAmount,
@@ -94,6 +94,19 @@ interface IBridgeStaking is IAcrossMessageHandler {
     /// @notice Emitted instead of reverting when staking is already executed
     /// @param message Encoded message for `handleAcrossMessage`
     event MessageStakingAlreadyExecuted(bytes message);
+
+    /// @notice Staking funds have been rescued and transferred to beneficiary
+    /// @param user Beneficiary of the staking
+    /// @param amount Amount rescued
+    /// @param wethRescued true in case WETH was rescued, false in case XYZ
+    /// @param message Encoded message for `handleAcrossMessage`
+    event StakingFundsRescued(address indexed user, uint256 indexed amount, bool wethRescued, bytes message);
+
+    /// @notice Unallocated tokens have been withdrawn
+    /// @param beneficiary Beneficiary of the withdrawal
+    /// @param token Token withdrawn
+    /// @param amount Amount withdrawn
+    event UnallocatedFundsWithdrawn(address indexed beneficiary, address indexed token, uint256 amount);
 
     /*//////////////////////////////////////////////////////////////
                                 ADMIN

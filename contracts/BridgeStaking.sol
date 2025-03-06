@@ -235,6 +235,13 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             allocatedTokens[WETH] -= info.wethAmount;
             WETH.safeTransfer(info.beneficiary, info.wethAmount);
         }
+        // Emit `StakingFundsRescued` event
+        emit StakingFundsRescued(
+            info.beneficiary,
+            info.wethReceived ? info.wethAmount : info.xyzAmount,
+            info.wethReceived,
+            updatedMessage
+        );
     }
 
     /// @inheritdoc IBridgeStaking
@@ -247,6 +254,8 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         }
         // Withdraw
         token.safeTransfer(to, unallocatedAmount);
+        // Emit `UnallocatedFundsWithdrawn` event
+        emit UnallocatedFundsWithdrawn(to, token, unallocatedAmount);
         // Return withdrawn amount
         return unallocatedAmount;
     }

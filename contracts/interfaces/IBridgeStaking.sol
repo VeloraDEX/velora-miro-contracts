@@ -51,6 +51,38 @@ interface IBridgeStaking is IAcrossMessageHandler {
     error StakingNotStarted();
 
     /*//////////////////////////////////////////////////////////////
+                             EVENTS
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice One of two Across deposits were filled, staking is pending
+    /// @param user Beneficiary of the staking
+    /// @param xyzAmount XYZ amount to bridge & stake
+    /// @param wethAmount WETH amount to bridge & stake
+    /// @param sourceChainId Source chain
+    /// @param message Encoded message for
+    event StakeBridgingPending(
+        address indexed user,
+        uint256 indexed xyzAmount,
+        uint256 indexed wethAmount,
+        uint256 sourceChainId,
+        bytes message
+    );
+
+    /// @notice Stake bridging has been executed after receiving second Across deposit
+    /// @param user Beneficiary of the staking
+    /// @param xyzAmount XYZ amount to bridge & stake
+    /// @param wethAmount WETH amount to bridge & stake
+    /// @param sourceChainId Source chain
+    /// @param message Encoded message for `handleAcrossMessage`
+    event StakeBridgingExecuted(
+        address indexed user,
+        uint256 indexed xyzAmount,
+        uint256 indexed wethAmount,
+        uint256 sourceChainId,
+        bytes message
+    );
+
+    /*//////////////////////////////////////////////////////////////
                                 ADMIN
     //////////////////////////////////////////////////////////////*/
 

@@ -113,7 +113,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         }
 
         // id, chain id, XYZAmount, WETHAmount, beneficiary
-        (, , uint256 xyzAmount, uint256 wethAmount, address beneficiary) = abi.decode(
+        (, uint256 sourceChainId, uint256 xyzAmount, uint256 wethAmount, address beneficiary) = abi.decode(
             updatedMessage,
             (uint256, uint256, uint256, uint256, address)
         );
@@ -163,7 +163,20 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             XYZ.safeApprove(address(SE_XYZ), info.xyzAmount);
             WETH.safeApprove(address(SE_XYZ), info.wethAmount);
 
+            // Stake tokens
             ISeXYZ(SE_XYZ).depositXYZAndWeth(info.xyzAmount, info.wethAmount, 2, info.beneficiary, "");
+
+            // Emit StakeBridgingExecuted
+            emit StakeBridgingExecuted(
+                info.beneficiary,
+                info.xyzAmount,
+                info.wethAmount,
+                sourceChainId,
+                updatedMessage
+            );
+        } else {
+            // Emit StakeBridgingPending
+            emit StakeBridgingPending(info.beneficiary, info.xyzAmount, info.wethAmount, sourceChainId, updatedMessage);
         }
 
         // staking is PENDING or EXECUTED

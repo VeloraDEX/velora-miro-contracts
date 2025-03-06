@@ -41,6 +41,29 @@ interface IMiroMigrator {
     error InvalidDestinationChainId();
 
     /*//////////////////////////////////////////////////////////////
+                             EVENTS
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice PSP to XYZ migration completed
+    /// @param user Beneficiary of the migration
+    /// @param amount Amount of PSP tokens migrated to XYZ
+    event Migrated(address indexed user, uint256 indexed amount);
+
+    /// @notice Stake bridging has been initiated with deposits to Across Pool
+    /// @param user Beneficiary of the staking
+    /// @param xyzAmount XYZ amount to bridge & stake
+    /// @param wethAmount WETH amount to bridge & stake
+    /// @param destChainId Destination chain
+    /// @param message Encoded message for `handleAcrossMessage`
+    event StakeBridgingInitiated(
+        address indexed user,
+        uint256 indexed xyzAmount,
+        uint256 indexed wethAmount,
+        uint256 destChainId,
+        bytes message
+    );
+
+    /*//////////////////////////////////////////////////////////////
                               MIGRATE
     //////////////////////////////////////////////////////////////*/
 
@@ -87,6 +110,23 @@ interface IMiroMigrator {
     /*//////////////////////////////////////////////////////////////
                           BRIDGE
     //////////////////////////////////////////////////////////////*/
+
+    /// @notice Bridges both XYZ and WETH and then stakes to seXYZ on another supported chain
+    /// @param xyzAmount The amount of XYZ tokens to stake
+    /// @param wethAmount The amount of WETH tokens to bridge
+    /// @param beneficiary Address to receive seXYZ on destination chain
+    /// @param xyzBridgeData Struct containing data for performing cross-chain bridging of XYZ using Across Protocol
+    /// @param wethBridgeData Struct containing data for performing cross-chain bridging of WETH using Across Protocol
+    /// @param permitData Optional encoded XYZ permit data
+    function stakeXYZAndBridge(
+        uint256 xyzAmount,
+        uint256 wethAmount,
+        uint256 destChainId,
+        address beneficiary,
+        BridgeData calldata xyzBridgeData,
+        BridgeData calldata wethBridgeData,
+        bytes calldata permitData
+    ) external payable;
 
     /// @notice Migrates sePSP2 to seXYZ and bridges seXYZ to another supported chain
     /// @param sePSP2Amount Amount of sePSP2 to migrate

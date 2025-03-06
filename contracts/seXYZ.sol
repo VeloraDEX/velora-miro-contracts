@@ -173,8 +173,12 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         uint256 minEthAmount
     ) external returns (uint256 xyzAmount, uint256 ethAmount) {
         uint256 bptAmount;
-        for (uint8 i; i < ids.length; i++) {
-            bptAmount += _withdraw(ids[i]);
+
+        // Nothing can overflow
+        unchecked {
+            for (uint256 i; i < ids.length; i++) {
+                bptAmount += _withdraw(ids[i]);
+            }
         }
 
         (ethAmount, xyzAmount) = _exitPool(bptAmount, minXyzAmount, minEthAmount, false);
@@ -190,8 +194,12 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         uint256 minWethAmount
     ) external returns (uint256 xyzAmount, uint256 wethAmount) {
         uint256 bptAmount;
-        for (uint8 i; i < ids.length; i++) {
-            bptAmount += _withdraw(ids[i]);
+
+        // Nothing can overflow
+        unchecked {
+            for (uint256 i; i < ids.length; i++) {
+                bptAmount += _withdraw(ids[i]);
+            }
         }
 
         (wethAmount, xyzAmount) = _exitPool(bptAmount, minXyzAmount, minWethAmount, true);
@@ -290,7 +298,6 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
             toInternalBalance: false
         });
 
-        BPT.safeApprove(BALANCER_VAULT, bptAmount);
         IBalancerVault(BALANCER_VAULT).exitPool(
             WETH20_XYZ80_POOL_ID,
             address(this),

@@ -201,18 +201,20 @@ describe('BridgeStaking', function () {
 
         const stakeBalanceBefore = await seXYZ.balanceOf(beneficiary);
 
-        // id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, XYZAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,
@@ -252,18 +254,20 @@ describe('BridgeStaking', function () {
         const { bridgeStaking, xyz, weth, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
 
-        // id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, XYZAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,
@@ -313,15 +317,17 @@ describe('BridgeStaking', function () {
         // id, XYZAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,
@@ -385,18 +391,20 @@ describe('BridgeStaking', function () {
           beneficiary,
         } = await loadFixture(deployBridgeStakingFixture);
 
-        // id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, XYZAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,
@@ -419,18 +427,20 @@ describe('BridgeStaking', function () {
         const { bridgeStaking, seXYZ, beneficiary, spokePool } =
           await loadFixture(deployBridgeStakingFixture);
 
-        // id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, XYZAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,
@@ -451,18 +461,20 @@ describe('BridgeStaking', function () {
         const { owner, bridgeStaking, xyz, beneficiary, spokePool } =
           await loadFixture(deployBridgeStakingFixture);
 
-        // id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id XYZAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,
@@ -488,18 +500,20 @@ describe('BridgeStaking', function () {
         const { bridgeStaking, xyz, beneficiary, spokePool } =
           await loadFixture(deployBridgeStakingFixture);
 
-        // id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, XYZAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,
@@ -524,215 +538,6 @@ describe('BridgeStaking', function () {
     });
   });
 
-  describe('Withdrawal', function () {
-    describe('withdrawPendingFundsByBeneficiary', function () {
-      it('should withdraw pending XYZ tokens', async () => {
-        const { bridgeStaking, xyz, spokePool, beneficiary } =
-          await loadFixture(deployBridgeStakingFixture);
-
-        const beneficiaryBalanceBefore = await xyz.balanceOf(beneficiary);
-
-        // id, XYZAmount, WETHAmount, beneficiary
-        const messageData = {
-          id: 0,
-          xyzAmount: xyzToDeposit,
-          wethAmount: ethToDeposit,
-          beneficiary: beneficiary.address,
-        };
-
-        const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
-          [
-            messageData.id,
-            messageData.xyzAmount,
-            messageData.wethAmount,
-            messageData.beneficiary,
-          ],
-        );
-
-        // Send xyz and call handler
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
-        await bridgeStaking
-          .connect(spokePool)
-          .handleV3AcrossMessage(
-            xyz,
-            xyzToDeposit,
-            ethers.ZeroAddress,
-            encodedMessage,
-          );
-
-        // Withdraw
-        await bridgeStaking
-          .connect(beneficiary)
-          .withdrawPendingFundsByBeneficiary(encodedMessage);
-
-        // Check
-        const beneficiaryBalanceAfter = await xyz.balanceOf(beneficiary);
-        const receivedXyzAmount =
-          beneficiaryBalanceAfter - beneficiaryBalanceBefore;
-
-        expect(receivedXyzAmount).to.equal(messageData.xyzAmount);
-      });
-
-      it('should withdraw pending WETH tokens', async () => {
-        const { bridgeStaking, weth, spokePool, beneficiary } =
-          await loadFixture(deployBridgeStakingFixture);
-
-        const beneficiaryBalanceBefore = await weth.balanceOf(beneficiary);
-
-        // id, XYZAmount, WETHAmount, beneficiary
-        const messageData = {
-          id: 0,
-          xyzAmount: xyzToDeposit,
-          wethAmount: ethToDeposit,
-          beneficiary: beneficiary.address,
-        };
-
-        const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
-          [
-            messageData.id,
-            messageData.xyzAmount,
-            messageData.wethAmount,
-            messageData.beneficiary,
-          ],
-        );
-
-        // Send xyz and call handler
-        await weth.connect(spokePool).deposit({ value: ethToDeposit });
-        await weth.connect(spokePool).transfer(bridgeStaking, ethToDeposit);
-        await bridgeStaking
-          .connect(spokePool)
-          .handleV3AcrossMessage(
-            weth,
-            ethToDeposit,
-            ethers.ZeroAddress,
-            encodedMessage,
-          );
-
-        // Withdraw
-        await bridgeStaking
-          .connect(beneficiary)
-          .withdrawPendingFundsByBeneficiary(encodedMessage);
-
-        // Check
-        const beneficiaryBalanceAfter = await weth.balanceOf(beneficiary);
-        const receivedWethAmount =
-          beneficiaryBalanceAfter - beneficiaryBalanceBefore;
-
-        expect(receivedWethAmount).to.equal(messageData.wethAmount);
-      });
-
-      it('should revert if caller is not beneficiary', async () => {
-        const {
-          owner: nonBeneficiary,
-          bridgeStaking,
-          xyz,
-          spokePool,
-          beneficiary,
-        } = await loadFixture(deployBridgeStakingFixture);
-
-        // id, XYZAmount, WETHAmount, beneficiary
-        const messageData = {
-          id: 0,
-          xyzAmount: xyzToDeposit,
-          wethAmount: ethToDeposit,
-          beneficiary: beneficiary.address,
-        };
-
-        const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
-          [
-            messageData.id,
-            messageData.xyzAmount,
-            messageData.wethAmount,
-            messageData.beneficiary,
-          ],
-        );
-
-        // Send xyz and call handler
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
-        await bridgeStaking
-          .connect(spokePool)
-          .handleV3AcrossMessage(
-            xyz,
-            xyzToDeposit,
-            ethers.ZeroAddress,
-            encodedMessage,
-          );
-
-        // Try withdrawing
-        await expect(
-          bridgeStaking
-            .connect(nonBeneficiary)
-            .withdrawPendingFundsByBeneficiary(encodedMessage),
-        ).to.be.revertedWithCustomError(bridgeStaking, 'UnauthorizedMsgSender');
-      });
-
-      it('should revert if stake was already executed', async () => {
-        const { bridgeStaking, seXYZ, xyz, weth, spokePool, beneficiary } =
-          await loadFixture(deployBridgeStakingFixture);
-
-        const stakeBalanceBefore = await seXYZ.balanceOf(beneficiary);
-
-        const messageData = {
-          id: 0,
-          xyzAmount: xyzToDeposit,
-          wethAmount: ethToDeposit,
-          beneficiary: beneficiary.address,
-        };
-
-        const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
-          [
-            messageData.id,
-            messageData.xyzAmount,
-            messageData.wethAmount,
-            messageData.beneficiary,
-          ],
-        );
-
-        // Send xyz and call handler
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
-        await bridgeStaking
-          .connect(spokePool)
-          .handleV3AcrossMessage(
-            xyz,
-            xyzToDeposit,
-            ethers.ZeroAddress,
-            encodedMessage,
-          );
-
-        // Send weth and call handler
-        await weth.connect(spokePool).deposit({ value: ethToDeposit });
-        await weth.connect(spokePool).transfer(bridgeStaking, ethToDeposit);
-        await bridgeStaking
-          .connect(spokePool)
-          .handleV3AcrossMessage(
-            weth,
-            ethToDeposit,
-            ethers.ZeroAddress,
-            encodedMessage,
-          );
-
-        // Check balance
-        const stakeBalanceAfter = await seXYZ.balanceOf(beneficiary);
-
-        expect(stakeBalanceAfter).to.be.gt(stakeBalanceBefore);
-
-        // Try withdrawing
-        await expect(
-          bridgeStaking
-            .connect(beneficiary)
-            .withdrawPendingFundsByBeneficiary(encodedMessage),
-        ).to.be.revertedWithCustomError(
-          bridgeStaking,
-          'StakingAlreadyExecuted',
-        );
-      });
-    });
-  });
-
   describe('Admin', function () {
     describe('rescuePendingFunds', function () {
       it('should resque pending XYZ tokens', async () => {
@@ -741,18 +546,20 @@ describe('BridgeStaking', function () {
 
         const beneficiaryBalanceBefore = await xyz.balanceOf(beneficiary);
 
-        // id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, XYZAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,
@@ -787,18 +594,20 @@ describe('BridgeStaking', function () {
 
         const beneficiaryBalanceBefore = await weth.balanceOf(beneficiary);
 
-        // id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, XYZAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,
@@ -828,22 +637,24 @@ describe('BridgeStaking', function () {
         expect(receivedWethAmount).to.equal(messageData.wethAmount);
       });
 
-      it('should revert if caller is not owner', async () => {
+      it('should revert if caller is not owner or beneficiary', async () => {
         const { bridgeStaking, xyz, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
 
-        // id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, XYZAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,
@@ -863,11 +674,8 @@ describe('BridgeStaking', function () {
 
         // Try rescuing
         await expect(
-          bridgeStaking.connect(beneficiary).rescuePendingFunds(encodedMessage),
-        ).to.be.revertedWithCustomError(
-          bridgeStaking,
-          'OwnableUnauthorizedAccount',
-        );
+          bridgeStaking.connect(spokePool).rescuePendingFunds(encodedMessage),
+        ).to.be.revertedWithCustomError(bridgeStaking, 'UnauthorizedMsgSender');
       });
 
       it('should revert if there is nothing to resque', async () => {
@@ -875,18 +683,20 @@ describe('BridgeStaking', function () {
           deployBridgeStakingFixture,
         );
 
-        // id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, XYZAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,
@@ -914,15 +724,17 @@ describe('BridgeStaking', function () {
 
         const messageData = {
           id: 0,
+          chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
+            messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
             messageData.beneficiary,

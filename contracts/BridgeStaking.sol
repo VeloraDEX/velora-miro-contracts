@@ -51,7 +51,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     ///         - One for WETH
     mapping(bytes32 hash => Staking data) public stakingData;
 
-    /// @notice Total amount of tokens that have been received but not yet allocated
+    /// @notice Total amount of tokens that have been received and allocated to pending staking
     mapping(address token => uint256 amount) public allocatedTokens;
 
     /*//////////////////////////////////////////////////////////////
@@ -112,10 +112,10 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             revert InsufficientReceivedAmount();
         }
 
-        // id, XYZAmount, WETHAmount, beneficiary
-        (, uint256 xyzAmount, uint256 wethAmount, address beneficiary) = abi.decode(
+        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        (, uint256 sourceChainId, uint256 xyzAmount, uint256 wethAmount, address beneficiary) = abi.decode(
             updatedMessage,
-            (uint256, uint256, uint256, address)
+            (uint256, uint256, uint256, uint256, address)
         );
 
         // Create a unique key for this updatedMessage
@@ -132,16 +132,21 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             info.beneficiary = beneficiary;
         }
 
-        // If both tokens are already received, we consider it "EXECUTED"
-        // and do not process further. But let's double-check to avoid overwriting anything.
+        // If both tokens are already received, we consider it "EXECUTED" and do not process further.
         if (info.xyzReceived && info.wethReceived) {
-            return false; // It's already "EXECUTED"
+            // Emit instead of reverting
+            emit MessageStakingAlreadyExecuted(updatedMessage);
+
+            return false;
         }
 
         // 2. Check amounts based on whether it's XYZ or WETH
         if (receivedToken == XYZ) {
             // Must match the XYZAmount
             if (receivedAmount != info.xyzAmount) {
+                // Emit instead of reverting
+                emit MessageStakingAmountsMismatch(receivedAmount, info.xyzAmount, updatedMessage);
+
                 return false;
             }
             allocatedTokens[XYZ] += receivedAmount;
@@ -149,6 +154,9 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         } else {
             // Must match the WETHAmount
             if (receivedAmount != info.wethAmount) {
+                // Emit instead of reverting
+                emit MessageStakingAmountsMismatch(receivedAmount, info.wethAmount, updatedMessage);
+
                 return false;
             }
             allocatedTokens[WETH] += receivedAmount;
@@ -163,49 +171,31 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             XYZ.safeApprove(address(SE_XYZ), info.xyzAmount);
             WETH.safeApprove(address(SE_XYZ), info.wethAmount);
 
+            // Stake tokens
             ISeXYZ(SE_XYZ).depositXYZAndWeth(info.xyzAmount, info.wethAmount, 2, info.beneficiary, "");
 
-            return true; // EXECUTED
+            // Emit StakeBridgingExecuted
+            emit StakeBridgingExecuted(
+                info.beneficiary,
+                info.xyzAmount,
+                info.wethAmount,
+                sourceChainId,
+                updatedMessage
+            );
+        } else {
+            // Emit StakeBridgingPending
+            emit StakeBridgingPending(
+                info.beneficiary,
+                info.xyzAmount,
+                info.wethAmount,
+                info.wethReceived,
+                sourceChainId,
+                updatedMessage
+            );
         }
 
-        // Otherwise it's still PENDING
+        // staking is PENDING or EXECUTED
         return true;
-    }
-
-    /*//////////////////////////////////////////////////////////////
-                                WITHDRAWAL
-    //////////////////////////////////////////////////////////////*/
-
-    /// @inheritdoc IBridgeStaking
-    function withdrawPendingFundsByBeneficiary(bytes calldata updatedMessage) external {
-        bytes32 key = keccak256(updatedMessage);
-        Staking storage info = stakingData[key];
-
-        // Make sure funds belong to msg.sender
-        if (info.beneficiary != msg.sender) {
-            revert UnauthorizedMsgSender();
-        }
-
-        // Make sure staking has not been executed
-        if (info.xyzReceived && info.wethReceived) {
-            revert StakingAlreadyExecuted();
-        }
-
-        // If XYZ was received, transfer it out
-        if (info.xyzReceived) {
-            // Reset the flag so it won't be withdrawn again
-            info.xyzReceived = false;
-            allocatedTokens[XYZ] -= info.xyzAmount;
-            XYZ.safeTransfer(info.beneficiary, info.xyzAmount);
-        }
-
-        // If WETH was received, transfer it out
-        if (info.wethReceived) {
-            // Reset the flag so it won't be withdrawn again
-            info.wethReceived = false;
-            allocatedTokens[WETH] -= info.wethAmount;
-            WETH.safeTransfer(info.beneficiary, info.wethAmount);
-        }
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -213,13 +203,18 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IBridgeStaking
-    function rescuePendingFunds(bytes calldata updatedMessage) external onlyOwner {
+    function rescuePendingFunds(bytes calldata updatedMessage) external {
         bytes32 key = keccak256(updatedMessage);
         Staking storage info = stakingData[key];
 
         // Make sure there is staking data
         if (info.beneficiary == address(0)) {
             revert StakingNotStarted();
+        }
+
+        // Make sure msg.sender is either beneficiary or owner
+        if (info.beneficiary != msg.sender && owner() != msg.sender) {
+            revert UnauthorizedMsgSender();
         }
 
         // Make sure staking has not been executed
@@ -240,6 +235,13 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             allocatedTokens[WETH] -= info.wethAmount;
             WETH.safeTransfer(info.beneficiary, info.wethAmount);
         }
+        // Emit `StakingFundsRescued` event
+        emit StakingFundsRescued(
+            info.beneficiary,
+            info.wethReceived ? info.wethAmount : info.xyzAmount,
+            info.wethReceived,
+            updatedMessage
+        );
     }
 
     /// @inheritdoc IBridgeStaking
@@ -252,6 +254,8 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         }
         // Withdraw
         token.safeTransfer(to, unallocatedAmount);
+        // Emit `UnallocatedFundsWithdrawn` event
+        emit UnallocatedFundsWithdrawn(to, token, unallocatedAmount);
         // Return withdrawn amount
         return unallocatedAmount;
     }

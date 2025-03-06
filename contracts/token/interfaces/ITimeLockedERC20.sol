@@ -139,6 +139,15 @@ interface ITimeLockedERC20 {
     function withdrawMultiple(uint256[] calldata ids) external;
 
     /*//////////////////////////////////////////////////////////////
+                            MIGRATOR
+    //////////////////////////////////////////////////////////////*/
+
+    /// @notice Increments next user id, intended to only be called by migrator
+    /// @param user The user to increment the next id for
+    /// @return usedId The user id before the increment
+    function useNextId(address user) external returns (uint256 usedId);
+
+    /*//////////////////////////////////////////////////////////////
                             ADMIN
     //////////////////////////////////////////////////////////////*/
 

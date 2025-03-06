@@ -13,6 +13,8 @@ interface IBridgeStaking is IAcrossMessageHandler {
 
     /// @notice Struct containing data to track staking process
     struct Staking {
+        /// @notice Address to receive the staking seXYZ tokens
+        address beneficiary;
         /// @notice Indicates if XYZ token was received for the staking
         bool xyzReceived;
         /// @notice Indicates if WETH token was received for the staking
@@ -21,8 +23,6 @@ interface IBridgeStaking is IAcrossMessageHandler {
         uint256 xyzAmount;
         /// @notice WETH amount to stake
         uint256 wethAmount;
-        /// @notice Address to receive the staking seXYZ tokens
-        address beneficiary;
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -51,21 +51,68 @@ interface IBridgeStaking is IAcrossMessageHandler {
     error StakingNotStarted();
 
     /*//////////////////////////////////////////////////////////////
-                                WITHDRAWAL
+                             EVENTS
     //////////////////////////////////////////////////////////////*/
 
-    /// @notice Allows the beneficiary to withdraw any tokens that have
-    ///         already arrived while it's still "PENDING" (i.e., not both tokens arrived).
-    ///         This is useful if bridging is partially complete or stuck,
-    ///         but the beneficiary still wants to claim what arrived.
-    /// @param updatedMessage The same message used in handleV3AcrossMessage
-    function withdrawPendingFundsByBeneficiary(bytes calldata updatedMessage) external;
+    /// @notice One of two Across deposits were filled, staking is pending
+    /// @param user Beneficiary of the staking
+    /// @param xyzAmount XYZ amount to bridge & stake
+    /// @param wethAmount WETH amount to bridge & stake
+    /// @param wethReceived true in case WETH was received, false in case XYZ
+    /// @param sourceChainId Source chain
+    /// @param message Encoded message for `handleAcrossMessage`
+    event StakeBridgingPending(
+        address indexed user,
+        uint256 indexed xyzAmount,
+        uint256 indexed wethAmount,
+        bool wethReceived,
+        uint256 sourceChainId,
+        bytes message
+    );
+
+    /// @notice Stake bridging has been executed after receiving second Across deposit
+    /// @param user Beneficiary of the staking
+    /// @param xyzAmount XYZ amount to bridge & stake
+    /// @param wethAmount WETH amount to bridge & stake
+    /// @param sourceChainId Source chain
+    /// @param message Encoded message for `handleAcrossMessage`
+    event StakeBridgingExecuted(
+        address indexed user,
+        uint256 indexed xyzAmount,
+        uint256 indexed wethAmount,
+        uint256 sourceChainId,
+        bytes message
+    );
+
+    /// @notice Emitted instead of reverting when received amount from deposit doesn't match staking amount
+    /// @param receivedAmount Amount received from deposit
+    /// @param expectedAmount Staking amount from encoded message
+    /// @param message Encoded message for `handleAcrossMessage`
+
+    event MessageStakingAmountsMismatch(uint256 receivedAmount, uint256 expectedAmount, bytes message);
+
+    /// @notice Emitted instead of reverting when staking is already executed
+    /// @param message Encoded message for `handleAcrossMessage`
+    event MessageStakingAlreadyExecuted(bytes message);
+
+    /// @notice Staking funds have been rescued and transferred to beneficiary
+    /// @param user Beneficiary of the staking
+    /// @param amount Amount rescued
+    /// @param wethRescued true in case WETH was rescued, false in case XYZ
+    /// @param message Encoded message for `handleAcrossMessage`
+    event StakingFundsRescued(address indexed user, uint256 indexed amount, bool wethRescued, bytes message);
+
+    /// @notice Unallocated tokens have been withdrawn
+    /// @param beneficiary Beneficiary of the withdrawal
+    /// @param token Token withdrawn
+    /// @param amount Amount withdrawn
+    event UnallocatedFundsWithdrawn(address indexed beneficiary, address indexed token, uint256 amount);
 
     /*//////////////////////////////////////////////////////////////
                                 ADMIN
     //////////////////////////////////////////////////////////////*/
 
-    /// @notice Allows the owner to "rescue" any tokens that have been received
+    /// @notice Allows the beneficiary or the owner to "rescue" any tokens that have been received
     ///         while the transfer is still "PENDING", sending them to the beneficiary
     /// @param updatedMessage The same message used in handleV3AcrossMessage
     function rescuePendingFunds(bytes calldata updatedMessage) external;

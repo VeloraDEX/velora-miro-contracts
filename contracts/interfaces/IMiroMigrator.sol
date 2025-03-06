@@ -45,15 +45,23 @@ interface IMiroMigrator {
     //////////////////////////////////////////////////////////////*/
 
     /// @notice PSP to XYZ migration completed
+    /// @param user Beneficiary of the migration
     /// @param amount Amount of PSP tokens migrated to XYZ
-    event Migrated(uint256 amount);
+    event Migrated(address indexed user, uint256 indexed amount);
 
     /// @notice Stake bridging has been initiated with deposits to Across Pool
+    /// @param user Beneficiary of the staking
     /// @param xyzAmount XYZ amount to bridge & stake
     /// @param wethAmount WETH amount to bridge & stake
     /// @param destChainId Destination chain
     /// @param message Encoded message for `handleAcrossMessage`
-    event StakeBridgingInitiated(uint256 xyzAmount, uint256 wethAmount, uint256 destChainId, bytes message);
+    event StakeBridgingInitiated(
+        address indexed user,
+        uint256 indexed xyzAmount,
+        uint256 indexed wethAmount,
+        uint256 destChainId,
+        bytes message
+    );
 
     /*//////////////////////////////////////////////////////////////
                               MIGRATE

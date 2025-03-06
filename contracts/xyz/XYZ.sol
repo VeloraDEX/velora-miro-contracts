@@ -22,17 +22,18 @@ contract XYZ is IERC165, Ownable, ERC20, ERC20Burnable, ERC20Permit {
     error ZeroAddressNotAllowed();
     error AnnualMintLimitExceeded();
     error CannotRecoverBaseToken();
+    error ZeroAmountNotAllowed();
 
     // Constants
     uint256 public constant MINT_COOLDOWN = 1 days * 365;
     uint256 public constant MINT_CAP = 2;
-    
+
     // Initial token supply: 2 billion tokens with 18 decimals
-    uint256 public constant INITIAL_SUPPLY = 2_000_000_000 * 10**18; // 2 billion tokens
-    
+    uint256 public constant INITIAL_SUPPLY = 2_000_000_000 * 10 ** 18; // 2 billion tokens
+
     // Hardcoded mint start date: November 15, 2025
-    uint256 public constant MINT_UNLOCK_TIMESTAMP = 1763047200; // Timestamp for Nov 15, 2025, 00:00:00 UTC
-    
+    uint256 public constant MINT_UNLOCK_TIMESTAMP = 1763208000; // Timestamp for Nov 15, 2025, 12:00:00 UTC
+
     // Next minting allowed timestamp, starts with hardcoded value
     uint256 public mintingAllowedAfter = MINT_UNLOCK_TIMESTAMP;
 
@@ -43,7 +44,7 @@ contract XYZ is IERC165, Ownable, ERC20, ERC20Burnable, ERC20Permit {
     constructor(address _owner) ERC20("XYZToken", "XYZ") ERC20Permit("XYZToken") Ownable(_owner) {
         // Revert if owner is zero address
         if (_owner == address(0)) revert ZeroAddressNotAllowed();
-        
+
         // mint the initial supply to the specified owner
         _mint(_owner, INITIAL_SUPPLY);
     }
@@ -84,12 +85,14 @@ contract XYZ is IERC165, Ownable, ERC20, ERC20Burnable, ERC20Permit {
      */
     function recoverERC20(address _token, address _to, uint256 _amount) external onlyOwner {
         if (_token == address(0)) revert ZeroAddressNotAllowed();
+        if (_to == address(0)) revert ZeroAddressNotAllowed();
+        if (_amount == 0) revert ZeroAmountNotAllowed();
         // Prevent recovering the base token (XYZ)
         if (_token == address(this)) revert CannotRecoverBaseToken();
-        
+
         // Transfer the tokens to the specified address
         _token.safeTransfer(_to, _amount);
-        
+
         // Emit event for transparency
         emit TokenRecovered(_token, _amount, _to);
     }

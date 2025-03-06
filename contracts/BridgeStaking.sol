@@ -176,7 +176,14 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             );
         } else {
             // Emit StakeBridgingPending
-            emit StakeBridgingPending(info.beneficiary, info.xyzAmount, info.wethAmount, sourceChainId, updatedMessage);
+            emit StakeBridgingPending(
+                info.beneficiary,
+                info.xyzAmount,
+                info.wethAmount,
+                info.wethReceived,
+                sourceChainId,
+                updatedMessage
+            );
         }
 
         // staking is PENDING or EXECUTED

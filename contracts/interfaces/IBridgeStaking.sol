@@ -58,12 +58,14 @@ interface IBridgeStaking is IAcrossMessageHandler {
     /// @param user Beneficiary of the staking
     /// @param xyzAmount XYZ amount to bridge & stake
     /// @param wethAmount WETH amount to bridge & stake
+    /// @param wethReceived true in case WETH was received, false in case XYZ
     /// @param sourceChainId Source chain
     /// @param message Encoded message for
     event StakeBridgingPending(
         address indexed user,
         uint256 indexed xyzAmount,
         uint256 indexed wethAmount,
+        bool wethReceived,
         uint256 sourceChainId,
         bytes message
     );

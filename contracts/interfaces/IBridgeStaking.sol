@@ -13,6 +13,8 @@ interface IBridgeStaking is IAcrossMessageHandler {
 
     /// @notice Struct containing data to track staking process
     struct Staking {
+        /// @notice Address to receive the staking seXYZ tokens
+        address beneficiary;
         /// @notice Indicates if XYZ token was received for the staking
         bool xyzReceived;
         /// @notice Indicates if WETH token was received for the staking
@@ -21,8 +23,6 @@ interface IBridgeStaking is IAcrossMessageHandler {
         uint256 xyzAmount;
         /// @notice WETH amount to stake
         uint256 wethAmount;
-        /// @notice Address to receive the staking seXYZ tokens
-        address beneficiary;
     }
 
     /*//////////////////////////////////////////////////////////////

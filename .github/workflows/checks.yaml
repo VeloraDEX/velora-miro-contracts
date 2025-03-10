@@ -6,6 +6,11 @@ on:
 jobs:
   scans:
     runs-on: ubuntu-latest
+
+    env:
+      MAINNET_RPC: ${{ secrets.MAINNET_RPC }}
+      TENDERLY_RPC: ${{ secrets.TENDERLY_RPC }}
+
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v4
@@ -15,6 +20,7 @@ jobs:
         with:
           node-version: '22'
 
+        # run linter first to skip long yarn install in case of obvious errors
       - name: Install Solhint
         run: npm install -g solhint
 
@@ -27,3 +33,42 @@ jobs:
         with:
           name: solhint-report
           path: '*_solhintReport.txt'
+
+      - name: Install Yarn globally
+        run: npm install -g yarn
+
+      - name: Get yarn cache directory path
+        id: yarn-cache-dir-path
+        run: echo "dir=$(yarn cache dir)" >> $GITHUB_OUTPUT # output to communicate between actions
+
+      - uses: actions/cache@v4
+        id: yarn-cache # use this to check for `cache-hit` (`steps.yarn-cache.outputs.cache-hit != 'true'`)
+        with:
+          path: ${{ steps.yarn-cache-dir-path.outputs.dir }} # path to cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }} # cache name
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
+      - name: Install dependencies
+        run: yarn install --prefer-offline # uses cache when available  
+      - name: Build
+        run: yarn build
+      - name: Tests
+        run: yarn tests
+  
+      - name: Run Slither Scanner
+        uses: crytic/slither-action@v0.4.0
+        id: slither
+        with:
+          node-version: 22
+          fail-on: high
+          slither-args: --solc-remaps @openzeppelin=node_modules/@openzeppelin
+
+      - name: Save Slither Output to File
+        run: echo "${{ steps.slither.outputs.stdout }}" > slither-report.txt
+
+      - name: Upload Slither Artifact
+        uses: actions/upload-artifact@v2
+        with:
+          name: slither-report
+          path: slither-report.txt

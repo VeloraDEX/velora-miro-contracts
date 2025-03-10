@@ -54,7 +54,7 @@ jobs:
       - name: Build
         run: yarn build
       - name: Tests
-        run: yarn tests
+        run: yarn test
   
       - name: Run Slither Scanner
         uses: crytic/slither-action@v0.4.0

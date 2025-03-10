@@ -58,7 +58,7 @@ describe('XYZ_OP Token', function () {
 
     it('Should have the correct version', async function () {
       const { xyz_op } = await loadFixture(deployXYZ_OPFixture);
-      expect(await xyz_op.version()).to.equal('1.0.0');
+      expect(await xyz_op.version()).to.equal('1.3.0');
     });
   });
 
@@ -67,26 +67,14 @@ describe('XYZ_OP Token', function () {
     const IERC20_ID = '0x36372b07';
     const IERC165_ID = '0x01ffc9a7';
     const IERC20Permit_ID = '0x9d8ff7da';
-    const IERC7802_ID = '0x33331994';
     const IOptimismMintableERC20_ID = '0xec4fc8e3';
 
-    it('Should support IERC20 and IERC165 interfaces', async function () {
+    it('Should support IERC165, IERC20, and ERC20Permit interfaces', async function () {
       const { xyz_op } = await loadFixture(deployXYZ_OPFixture);
 
       expect(await xyz_op.supportsInterface(IERC20_ID)).to.be.true;
       expect(await xyz_op.supportsInterface(IERC165_ID)).to.be.true;
-    });
-
-    it('Should support ERC20Permit interface', async function () {
-      const { xyz_op } = await loadFixture(deployXYZ_OPFixture);
-
       expect(await xyz_op.supportsInterface(IERC20Permit_ID)).to.be.true;
-    });
-
-    it('Should support IERC7802 interface', async function () {
-      const { xyz_op } = await loadFixture(deployXYZ_OPFixture);
-
-      expect(await xyz_op.supportsInterface(IERC7802_ID)).to.be.true;
     });
 
     it('Should support IOptimismMintableERC20 interface', async function () {
@@ -94,6 +82,164 @@ describe('XYZ_OP Token', function () {
 
       expect(await xyz_op.supportsInterface(IOptimismMintableERC20_ID)).to.be
         .true;
+    });
+  });
+
+  // New test suite for ERC20Permit functionality
+  describe('ERC20Permit Functionality', function () {
+    it('Should allow approvals via permit', async function () {
+      const { xyz_op, deployer, otherAccount } =
+        await loadFixture(deployXYZ_OPFixture);
+
+      const value = ethers.parseEther('10');
+      const deadline = ethers.MaxUint256;
+
+      // Get the current nonce for the owner
+      const nonce = await xyz_op.nonces(deployer);
+
+      // Get domain separator
+      const domain = {
+        name: await xyz_op.name(),
+        version: '1',
+        chainId: (await ethers.provider.getNetwork()).chainId,
+        verifyingContract: await xyz_op.getAddress(),
+      };
+
+      // Define the permit type
+      const types = {
+        Permit: [
+          { name: 'owner', type: 'address' },
+          { name: 'spender', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
+        ],
+      };
+
+      // Create the permit values
+      const values = {
+        owner: deployer.address,
+        spender: otherAccount.address,
+        value: value,
+        nonce: nonce,
+        deadline: deadline,
+      };
+
+      // Sign the permit
+      const signature = await deployer.signTypedData(domain, types, values);
+
+      // Split the signature into its components
+      const sig = ethers.Signature.from(signature);
+
+      // Before permit, allowance should be 0
+      expect(
+        await xyz_op.allowance(deployer.address, otherAccount.address),
+      ).to.equal(0);
+
+      // Execute the permit function
+      await xyz_op.permit(
+        deployer.address,
+        otherAccount.address,
+        value,
+        deadline,
+        sig.v,
+        sig.r,
+        sig.s,
+      );
+
+      // After permit, allowance should be set to the value
+      expect(
+        await xyz_op.allowance(deployer.address, otherAccount.address),
+      ).to.equal(value);
+
+      // Nonce should be incremented
+      expect(await xyz_op.nonces(deployer)).to.equal(nonce + 1n);
+    });
+
+    it('Should revert permit with invalid signature', async function () {
+      const { xyz_op, deployer, otherAccount } =
+        await loadFixture(deployXYZ_OPFixture);
+
+      const value = ethers.parseEther('10');
+      const deadline = ethers.MaxUint256;
+      const invalidSig = {
+        v: 27,
+        r: '0x0000000000000000000000000000000000000000000000000000000000000001',
+        s: '0x0000000000000000000000000000000000000000000000000000000000000002',
+      };
+
+      // Try to execute permit with invalid signature
+      await expect(
+        xyz_op.permit(
+          deployer.address,
+          otherAccount.address,
+          value,
+          deadline,
+          invalidSig.v,
+          invalidSig.r,
+          invalidSig.s,
+        ),
+      ).to.be.reverted;
+    });
+
+    it('Should revert permit after deadline', async function () {
+      const { xyz_op, deployer, otherAccount } =
+        await loadFixture(deployXYZ_OPFixture);
+
+      const value = ethers.parseEther('10');
+      // Use a deadline in the past (block.timestamp - 1 day)
+      const currentTimestamp = Math.floor(Date.now() / 1000);
+      const pastDeadline = currentTimestamp - 86400; // 1 day in the past
+
+      // Get the current nonce for the owner
+      const nonce = await xyz_op.nonces(deployer);
+
+      // Get domain separator
+      const domain = {
+        name: await xyz_op.name(),
+        version: '1',
+        chainId: (await ethers.provider.getNetwork()).chainId,
+        verifyingContract: await xyz_op.getAddress(),
+      };
+
+      // Define the permit type
+      const types = {
+        Permit: [
+          { name: 'owner', type: 'address' },
+          { name: 'spender', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
+        ],
+      };
+
+      // Create the permit values with past deadline
+      const values = {
+        owner: deployer.address,
+        spender: otherAccount.address,
+        value: value,
+        nonce: nonce,
+        deadline: pastDeadline,
+      };
+
+      // Sign the permit
+      const signature = await deployer.signTypedData(domain, types, values);
+
+      // Split the signature into its components
+      const sig = ethers.Signature.from(signature);
+
+      // Execute the permit function - should fail due to expired deadline
+      await expect(
+        xyz_op.permit(
+          deployer.address,
+          otherAccount.address,
+          value,
+          pastDeadline,
+          sig.v,
+          sig.r,
+          sig.s,
+        ),
+      ).to.be.revertedWithCustomError(xyz_op, 'ERC2612ExpiredSignature');
     });
   });
 
@@ -155,83 +301,6 @@ describe('XYZ_OP Token', function () {
     });
   });
 
-  describe('Crosschain Functions (IERC7802)', function () {
-    it('Should allow crosschainMint from SuperchainTokenBridge', async function () {
-      const { xyz_op, otherAccount } = await loadFixture(deployXYZ_OPFixture);
-
-      // Set up the SUPERCHAIN_TOKEN_BRIDGE impersonation
-      await impersonateAccount(SUPERCHAIN_TOKEN_BRIDGE);
-      await setBalance(SUPERCHAIN_TOKEN_BRIDGE, ethers.parseEther('1'));
-
-      // Get a signer for the SuperchainTokenBridge
-      const superchainBridgeSigner = await ethers.getSigner(
-        SUPERCHAIN_TOKEN_BRIDGE,
-      );
-
-      // Now call crosschainMint from the impersonated address
-      await xyz_op
-        .connect(superchainBridgeSigner)
-        .crosschainMint(otherAccount.address, TEST_AMOUNT);
-
-      // Verify the tokens were minted
-      expect(await xyz_op.balanceOf(otherAccount.address)).to.equal(
-        TEST_AMOUNT,
-      );
-    });
-
-    it('Should revert crosschainMint if not called by SuperchainTokenBridge', async function () {
-      const { xyz_op, deployer, otherAccount } =
-        await loadFixture(deployXYZ_OPFixture);
-
-      // Try to call crosschainMint from a non-bridge account
-      await expect(
-        xyz_op
-          .connect(deployer)
-          .crosschainMint(otherAccount.address, TEST_AMOUNT),
-      ).to.be.revertedWithCustomError(xyz_op, 'Unauthorized');
-    });
-
-    it('Should allow crosschainBurn from SuperchainTokenBridge', async function () {
-      const { xyz_op, otherAccount } = await loadFixture(deployXYZ_OPFixture);
-
-      // First mint some tokens using the regular mint function (as bridge)
-      await xyz_op.mint(otherAccount.address, TEST_AMOUNT);
-
-      // Set up the SUPERCHAIN_TOKEN_BRIDGE impersonation
-      await impersonateAccount(SUPERCHAIN_TOKEN_BRIDGE);
-      await setBalance(SUPERCHAIN_TOKEN_BRIDGE, ethers.parseEther('1'));
-
-      // Get a signer for the SuperchainTokenBridge
-      const superchainBridgeSigner = await ethers.getSigner(
-        SUPERCHAIN_TOKEN_BRIDGE,
-      );
-
-      // Now call crosschainBurn from the impersonated address
-      await xyz_op
-        .connect(superchainBridgeSigner)
-        .crosschainBurn(otherAccount.address, TEST_AMOUNT);
-
-      // Verify the tokens were burned
-      expect(await xyz_op.balanceOf(otherAccount.address)).to.equal(0);
-    });
-
-    it('Should revert crosschainBurn if not called by SuperchainTokenBridge', async function () {
-      const { xyz_op, deployer, otherAccount } =
-        await loadFixture(deployXYZ_OPFixture);
-
-      // First mint some tokens
-      await xyz_op.mint(otherAccount.address, TEST_AMOUNT);
-
-      // Try to call crosschainBurn from a non-bridge account
-      await expect(
-        xyz_op
-          .connect(deployer)
-          .crosschainBurn(otherAccount.address, TEST_AMOUNT),
-      ).to.be.revertedWithCustomError(xyz_op, 'Unauthorized');
-    });
-  });
-
-  // Add this new test suite after the existing ERC20 Standard Functions tests
   describe('Function Override Resolution', function () {
     it('Should properly resolve the allowance function override', async function () {
       const { xyz_op, deployer, otherAccount } =
@@ -273,49 +342,7 @@ describe('XYZ_OP Token', function () {
     it('Should properly resolve the version function override', async function () {
       const { xyz_op } = await loadFixture(deployXYZ_OPFixture);
 
-      // Check version returns the overridden value specified in XYZ_OP
-      expect(await xyz_op.version()).to.equal('1.0.0');
-
-      // This is different from the version() in SuperchainERC20 which returns "1.0.0-beta.8"
-      // and different from OptimismMintableERC20 which has its own version
-    });
-
-    it('Should correctly handle inheritance from both parent contracts', async function () {
-      const { xyz_op, deployer, otherAccount } =
-        await loadFixture(deployXYZ_OPFixture);
-
-      // Test SuperchainERC20 functionality (crosschainMint/crosschainBurn)
-      // Set up the SUPERCHAIN_TOKEN_BRIDGE impersonation
-      await impersonateAccount(SUPERCHAIN_TOKEN_BRIDGE);
-      await setBalance(SUPERCHAIN_TOKEN_BRIDGE, ethers.parseEther('1'));
-      const superchainBridgeSigner = await ethers.getSigner(
-        SUPERCHAIN_TOKEN_BRIDGE,
-      );
-
-      // Test crosschainMint (from SuperchainERC20)
-      await xyz_op
-        .connect(superchainBridgeSigner)
-        .crosschainMint(otherAccount.address, TEST_AMOUNT);
-      expect(await xyz_op.balanceOf(otherAccount.address)).to.equal(
-        TEST_AMOUNT,
-      );
-
-      // Test OptimismMintableERC20 functionality (mint/burn)
-      // First mint some tokens to the deployer (who is acting as the bridge)
-      await xyz_op.mint(deployer.address, TEST_AMOUNT);
-      expect(await xyz_op.balanceOf(deployer.address)).to.equal(TEST_AMOUNT);
-
-      // Test the harmony of the two parent contracts working together
-      // Use the bridge to burn tokens from otherAccount (OptimismMintableERC20 functionality)
-      await xyz_op.connect(otherAccount).approve(deployer.address, TEST_AMOUNT);
-      await xyz_op.burn(otherAccount.address, TEST_AMOUNT);
-      expect(await xyz_op.balanceOf(otherAccount.address)).to.equal(0);
-
-      // Now use SuperchainTokenBridge to burn tokens from deployer (SuperchainERC20 functionality)
-      await xyz_op
-        .connect(superchainBridgeSigner)
-        .crosschainBurn(deployer.address, TEST_AMOUNT);
-      expect(await xyz_op.balanceOf(deployer.address)).to.equal(0);
+      expect(await xyz_op.version()).to.equal('1.3.0');
     });
   });
 });

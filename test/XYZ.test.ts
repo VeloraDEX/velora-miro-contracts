@@ -383,6 +383,164 @@ describe('XYZ Token', function () {
     });
   });
 
+  // New test suite for ERC20Permit functionality
+  describe('ERC20Permit Functionality', function () {
+    it('Should allow approvals via permit', async function () {
+      const { xyz, deployer, otherAccount } =
+        await loadFixture(deployXYZFixture);
+
+      const value = ethers.parseEther('10');
+      const deadline = ethers.MaxUint256;
+
+      // Get the current nonce for the owner
+      const nonce = await xyz.nonces(deployer);
+
+      // Get domain separator
+      const domain = {
+        name: await xyz.name(),
+        version: '1',
+        chainId: (await ethers.provider.getNetwork()).chainId,
+        verifyingContract: await xyz.getAddress(),
+      };
+
+      // Define the permit type
+      const types = {
+        Permit: [
+          { name: 'owner', type: 'address' },
+          { name: 'spender', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
+        ],
+      };
+
+      // Create the permit values
+      const values = {
+        owner: deployer.address,
+        spender: otherAccount.address,
+        value: value,
+        nonce: nonce,
+        deadline: deadline,
+      };
+
+      // Sign the permit
+      const signature = await deployer.signTypedData(domain, types, values);
+
+      // Split the signature into its components
+      const sig = ethers.Signature.from(signature);
+
+      // Before permit, allowance should be 0
+      expect(
+        await xyz.allowance(deployer.address, otherAccount.address),
+      ).to.equal(0);
+
+      // Execute the permit function
+      await xyz.permit(
+        deployer.address,
+        otherAccount.address,
+        value,
+        deadline,
+        sig.v,
+        sig.r,
+        sig.s,
+      );
+
+      // After permit, allowance should be set to the value
+      expect(
+        await xyz.allowance(deployer.address, otherAccount.address),
+      ).to.equal(value);
+
+      // Nonce should be incremented
+      expect(await xyz.nonces(deployer)).to.equal(nonce + 1n);
+    });
+
+    it('Should revert permit with invalid signature', async function () {
+      const { xyz, deployer, otherAccount } =
+        await loadFixture(deployXYZFixture);
+
+      const value = ethers.parseEther('10');
+      const deadline = ethers.MaxUint256;
+      const invalidSig = {
+        v: 27,
+        r: '0x0000000000000000000000000000000000000000000000000000000000000001',
+        s: '0x0000000000000000000000000000000000000000000000000000000000000002',
+      };
+
+      // Try to execute permit with invalid signature
+      await expect(
+        xyz.permit(
+          deployer.address,
+          otherAccount.address,
+          value,
+          deadline,
+          invalidSig.v,
+          invalidSig.r,
+          invalidSig.s,
+        ),
+      ).to.be.reverted;
+    });
+
+    it('Should revert permit after deadline', async function () {
+      const { xyz, deployer, otherAccount } =
+        await loadFixture(deployXYZFixture);
+
+      const value = ethers.parseEther('10');
+      // Use a deadline in the past (block.timestamp - 1 day)
+      const currentTimestamp = Math.floor(Date.now() / 1000);
+      const pastDeadline = currentTimestamp - 86400; // 1 day in the past
+
+      // Get the current nonce for the owner
+      const nonce = await xyz.nonces(deployer);
+
+      // Get domain separator
+      const domain = {
+        name: await xyz.name(),
+        version: '1',
+        chainId: (await ethers.provider.getNetwork()).chainId,
+        verifyingContract: await xyz.getAddress(),
+      };
+
+      // Define the permit type
+      const types = {
+        Permit: [
+          { name: 'owner', type: 'address' },
+          { name: 'spender', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
+        ],
+      };
+
+      // Create the permit values with past deadline
+      const values = {
+        owner: deployer.address,
+        spender: otherAccount.address,
+        value: value,
+        nonce: nonce,
+        deadline: pastDeadline,
+      };
+
+      // Sign the permit
+      const signature = await deployer.signTypedData(domain, types, values);
+
+      // Split the signature into its components
+      const sig = ethers.Signature.from(signature);
+
+      // Execute the permit function - should fail due to expired deadline
+      await expect(
+        xyz.permit(
+          deployer.address,
+          otherAccount.address,
+          value,
+          pastDeadline,
+          sig.v,
+          sig.r,
+          sig.s,
+        ),
+      ).to.be.revertedWithCustomError(xyz, 'ERC2612ExpiredSignature');
+    });
+  });
+
   describe('ERC20 Standard Functionality', function () {
     it('Should allow burning of tokens', async function () {
       const { xyz, deployer } = await loadFixture(deployXYZFixture);

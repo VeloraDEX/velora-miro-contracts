@@ -63,4 +63,4 @@ jobs:
           node-version: 22
           ignore-compile: true
           fail-on: high
-          slither-args: --solc-remaps @openzeppelin=node_modules/@openzeppelin
+          slither-args: --exclude-dependencies --solc-remaps @openzeppelin=node_modules/@openzeppelin

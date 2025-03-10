@@ -59,23 +59,14 @@ jobs:
       - name: Run Slither Scanner
         uses: crytic/slither-action@v0.4.0
         id: slither
-        continue-on-error: true
         with:
           node-version: 22
           fail-on: high
           slither-args: --solc-remaps @openzeppelin=node_modules/@openzeppelin
-
-      - name: Save Slither Output to File
-        if: always()
-        run: echo "${{ steps.slither.outputs.stdout }}" > slither-report.txt
 
       - name: Upload Slither Report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: slither-report
-          path: slither-report.txt
-
-      - name: Fail Job if Slither Failed
-        if: ${{ steps.slither.outcome != 'success' }}
-        run: exit 1
+          path: ${{ steps.slither.outputs.stdout }}

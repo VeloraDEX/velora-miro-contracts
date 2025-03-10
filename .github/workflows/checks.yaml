@@ -65,9 +65,11 @@ jobs:
           slither-args: --solc-remaps @openzeppelin=node_modules/@openzeppelin
 
       - name: Save Slither Output to File
+        if: always()
         run: echo "${{ steps.slither.outputs.stdout }}" > slither-report.txt
 
       - name: Upload Slither Artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: slither-report

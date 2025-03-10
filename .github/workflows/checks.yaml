@@ -61,12 +61,6 @@ jobs:
         id: slither
         with:
           node-version: 22
+          ignore-compile: true
           fail-on: high
           slither-args: --solc-remaps @openzeppelin=node_modules/@openzeppelin
-
-      - name: Upload Slither Report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: slither-report
-          path: ${{ steps.slither.outputs.stdout }}

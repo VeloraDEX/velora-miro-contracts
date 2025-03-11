@@ -7,7 +7,6 @@ import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 
 // Interfaces
 import { IBridgeStaking } from "./interfaces/IBridgeStaking.sol";
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
 
 // Libraries

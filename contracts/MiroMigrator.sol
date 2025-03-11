@@ -200,7 +200,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         BridgeData calldata xyzBridgeData,
         BridgeData calldata wethBridgeData,
         bytes calldata permitData
-    ) external payable {
+    ) external payable whenNotPaused {
         // Make sure destination chain is supported
         if (bridgeConfigs[destChainId].destChainId == 0) {
             revert InvalidDestinationChainId();

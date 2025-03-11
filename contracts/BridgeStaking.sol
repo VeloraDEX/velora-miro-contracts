@@ -221,6 +221,9 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             revert StakingAlreadyExecuted();
         }
 
+        // Init wethRescued variable
+        bool wethRescued = false;
+
         // If XYZ was received, transfer it to the beneficiary
         if (info.xyzReceived) {
             info.xyzReceived = false;
@@ -230,15 +233,17 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
 
         // If WETH was received, transfer it to the beneficiary
         if (info.wethReceived) {
+            wethRescued = true;
             info.wethReceived = false;
             allocatedTokens[WETH] -= info.wethAmount;
             WETH.safeTransfer(info.beneficiary, info.wethAmount);
         }
+
         // Emit `StakingFundsRescued` event
         emit StakingFundsRescued(
             info.beneficiary,
-            info.wethReceived ? info.wethAmount : info.xyzAmount,
-            info.wethReceived,
+            wethRescued ? info.wethAmount : info.xyzAmount,
+            wethRescued,
             updatedMessage
         );
     }

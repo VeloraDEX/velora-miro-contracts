@@ -344,24 +344,6 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         return (pspAmount, wethAmount);
     }
 
-    /// @notice Internal function to unstake seXYZ during cross-chain bridging
-    /// @param seXYZAmount seXYZ amount to unstake
-    /// @return (xyzAmount, wethAmount) Received XYZ and WETH amounts
-    function _unstakeSeXYZ(uint256 seXYZAmount) internal returns (uint256, uint256) {
-        SE_XYZ.safeTransferFrom(msg.sender, address(this), seXYZAmount);
-
-        // The following withdraw request will have this id
-        uint256 withdrawRequestId = ISeXYZ(SE_XYZ).userVsNextID(address(this));
-
-        // Unstake seXYZ
-        ISeXYZ(SE_XYZ).requestWithdraw(seXYZAmount);
-
-        // Withdraw seXYZ -> XYZ + WETH
-        (uint256 xyzAmount, uint256 wethAmount) = ISeXYZ(SE_XYZ).withdrawXYZAndWeth(withdrawRequestId, 0, 0);
-
-        return (xyzAmount, wethAmount);
-    }
-
     /// @notice Internal function to encode bridge staking message
     /// @param id Staking ID
     /// @param xyzAmount Amount of XYZ to bridge and stake

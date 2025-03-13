@@ -737,7 +737,7 @@ describe('MiroMigrator', function () {
       return beneficiary.toLowerCase();
     }
 
-    describe('stakeXYZAndBridge', function () {
+    describe('bridgeXYZAndStake', function () {
       it('should stake XYZ + ETH and bridge', async () => {
         const { user, miroMigrator, spokePool, xyz } = await loadFixture(
           deployMigratorAndPrepareBridgingFixture,
@@ -755,7 +755,7 @@ describe('MiroMigrator', function () {
 
         const bridgeTransaction = miroMigrator
           .connect(user)
-          .stakeXYZAndBridge(
+          .bridgeXYZAndStake(
             xyzToDeposit,
             ethToDeposit,
             destChainId,
@@ -794,7 +794,7 @@ describe('MiroMigrator', function () {
 
         const bridgeTransaction = miroMigrator
           .connect(user)
-          .stakeXYZAndBridge(
+          .bridgeXYZAndStake(
             xyzToDeposit,
             ethToDeposit,
             destChainId,
@@ -829,7 +829,7 @@ describe('MiroMigrator', function () {
 
         const bridgeTransaction = miroMigrator
           .connect(user)
-          .stakeXYZAndBridge(
+          .bridgeXYZAndStake(
             xyzToDeposit,
             ethToDeposit,
             destChainId,
@@ -864,7 +864,7 @@ describe('MiroMigrator', function () {
         await xyz.connect(user).approve(miroMigrator, xyzToDeposit);
 
         expect(
-          miroMigrator.connect(user).stakeXYZAndBridge(
+          miroMigrator.connect(user).bridgeXYZAndStake(
             xyzToDeposit,
             ethToDeposit,
             destChainId,
@@ -898,7 +898,7 @@ describe('MiroMigrator', function () {
         expect(
           miroMigrator
             .connect(user)
-            .stakeXYZAndBridge(
+            .bridgeXYZAndStake(
               xyzToDeposit,
               ethToDeposit,
               destChainId,
@@ -927,7 +927,7 @@ describe('MiroMigrator', function () {
         await xyz.connect(user).approve(miroMigrator, xyzToDeposit);
 
         expect(
-          miroMigrator.connect(user).stakeXYZAndBridge(
+          miroMigrator.connect(user).bridgeXYZAndStake(
             xyzToDeposit,
             ethToDeposit,
             11, // Unsupported

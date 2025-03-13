@@ -8,7 +8,6 @@ import { TimeLockedERC20 } from "./token/TimeLockedERC20.sol";
 import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
 
 // Interfaces
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
 import { IBalancerVault } from "./interfaces/IBalancerVault.sol";
 import { IWeightedPool } from "./interfaces/IWeightedPool.sol";

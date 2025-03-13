@@ -578,7 +578,16 @@ describe('BridgeStaking', function () {
           );
 
         // Resque
-        await bridgeStaking.connect(owner).rescuePendingFunds(encodedMessage);
+        await expect(
+          bridgeStaking.connect(owner).rescuePendingFunds(encodedMessage),
+        )
+          .to.emit(bridgeStaking, 'StakingFundsRescued')
+          .withArgs(
+            messageData.beneficiary,
+            messageData.xyzAmount,
+            false,
+            encodedMessage,
+          );
 
         // Check
         const beneficiaryBalanceAfter = await xyz.balanceOf(beneficiary);
@@ -627,7 +636,16 @@ describe('BridgeStaking', function () {
           );
 
         // Resque
-        await bridgeStaking.connect(owner).rescuePendingFunds(encodedMessage);
+        await expect(
+          bridgeStaking.connect(owner).rescuePendingFunds(encodedMessage),
+        )
+          .to.emit(bridgeStaking, 'StakingFundsRescued')
+          .withArgs(
+            messageData.beneficiary,
+            messageData.wethAmount,
+            true,
+            encodedMessage,
+          );
 
         // Check
         const beneficiaryBalanceAfter = await weth.balanceOf(beneficiary);

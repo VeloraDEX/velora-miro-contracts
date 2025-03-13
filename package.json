@@ -39,7 +39,7 @@
     "test:coverage": "hardhat coverage",
     "format:check": "prettier contracts -c",
     "format:fix": "prettier contracts -w",
-    "lint:sol": "solhint contracts/**/*.sol",
+    "lint:sol": "solhint 'contracts/**/*.sol'",
     "lint:sol:fix": "yarn lint:sol --fix --noPrompt"
   },
   "repository": {

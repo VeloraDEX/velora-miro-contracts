@@ -7,7 +7,6 @@ import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 
 // Interfaces
 import { IBridgeStaking } from "./interfaces/IBridgeStaking.sol";
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
 
 // Libraries
@@ -227,6 +226,9 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             info.xyzReceived = false;
             allocatedTokens[XYZ] -= info.xyzAmount;
             XYZ.safeTransfer(info.beneficiary, info.xyzAmount);
+
+            // Emit `StakingFundsRescued` event
+            emit StakingFundsRescued(info.beneficiary, info.xyzAmount, false, updatedMessage);
         }
 
         // If WETH was received, transfer it to the beneficiary
@@ -234,14 +236,10 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             info.wethReceived = false;
             allocatedTokens[WETH] -= info.wethAmount;
             WETH.safeTransfer(info.beneficiary, info.wethAmount);
+
+            // Emit `StakingFundsRescued` event
+            emit StakingFundsRescued(info.beneficiary, info.wethAmount, true, updatedMessage);
         }
-        // Emit `StakingFundsRescued` event
-        emit StakingFundsRescued(
-            info.beneficiary,
-            info.wethReceived ? info.wethAmount : info.xyzAmount,
-            info.wethReceived,
-            updatedMessage
-        );
     }
 
     /// @inheritdoc IBridgeStaking

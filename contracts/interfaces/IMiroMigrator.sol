@@ -118,7 +118,7 @@ interface IMiroMigrator {
     /// @param xyzBridgeData Struct containing data for performing cross-chain bridging of XYZ using Across Protocol
     /// @param wethBridgeData Struct containing data for performing cross-chain bridging of WETH using Across Protocol
     /// @param permitData Optional encoded XYZ permit data
-    function stakeXYZAndBridge(
+    function bridgeXYZAndStake(
         uint256 xyzAmount,
         uint256 wethAmount,
         uint256 destChainId,
@@ -137,22 +137,6 @@ interface IMiroMigrator {
     /// @param permitData Optional encoded sePSP permit data
     function migrateSePSP2toSeXYZAndBridge(
         uint256 sePSP2Amount,
-        uint256 destChainId,
-        address beneficiary,
-        BridgeData calldata xyzBridgeData,
-        BridgeData calldata wethBridgeData,
-        bytes calldata permitData
-    ) external;
-
-    /// @notice Bridges seXYZ to another supported chain
-    /// @param seXYZAmount Amount of seXYZ to migrate
-    /// @param destChainId Destination chain to receive seXYZ on
-    /// @param beneficiary Address to receive seXYZ on destination chain
-    /// @param xyzBridgeData Struct containing data for performing cross-chain bridging of XYZ using Across Protocol
-    /// @param wethBridgeData Struct containing data for performing cross-chain bridging of WETH using Across Protocol
-    /// @param permitData Optional encoded seXYZ permit data
-    function bridgeSeXYZ(
-        uint256 seXYZAmount,
         uint256 destChainId,
         address beneficiary,
         BridgeData calldata xyzBridgeData,

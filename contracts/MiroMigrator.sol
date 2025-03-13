@@ -288,47 +288,6 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         emit StakeBridgingInitiated(beneficiary, xyzAmount, wethAmount, destChainId, message);
     }
 
-    /// @inheritdoc IMiroMigrator
-    function bridgeSeXYZ(
-        uint256 seXYZAmount,
-        uint256 destChainId,
-        address beneficiary,
-        BridgeData calldata xyzBridgeData,
-        BridgeData calldata wethBridgeData,
-        bytes calldata permitData
-    ) external whenNotPaused {
-        // Make sure destination chain is supported
-        if (bridgeConfigs[destChainId].destChainId == 0) {
-            revert InvalidDestinationChainId();
-        }
-
-        if (beneficiary == address(0)) {
-            beneficiary = msg.sender;
-        }
-
-        SE_XYZ.permit(permitData);
-
-        (uint256 xyzAmount, uint256 wethAmount) = _unstakeSeXYZ(seXYZAmount);
-
-        // Get ID for the bridge message
-        uint256 id = ISeXYZ(SE_XYZ).useNextId(beneficiary);
-
-        // Encode the message
-        bytes memory message = _encodeBridgeMessage(
-            id,
-            xyzAmount - xyzBridgeData.relayerFee,
-            wethAmount - wethBridgeData.relayerFee,
-            beneficiary
-        );
-
-        // Bridge XYZ
-        _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);
-        // Bridge WETH
-        _bridgeAcross(wethAmount, true, destChainId, wethBridgeData, message);
-
-        emit StakeBridgingInitiated(beneficiary, xyzAmount, wethAmount, destChainId, message);
-    }
-
     /*//////////////////////////////////////////////////////////////
                                 RECLAIM
     //////////////////////////////////////////////////////////////*/

@@ -192,7 +192,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IMiroMigrator
-    function stakeXYZAndBridge(
+    function bridgeXYZAndStake(
         uint256 xyzAmount,
         uint256 wethAmount,
         uint256 destChainId,

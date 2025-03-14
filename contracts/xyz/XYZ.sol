@@ -10,6 +10,16 @@ import "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 
+/**
+ * @title XYZ Token
+ * @dev This contract implements a full-featured ERC20 token with the following features:
+ *
+ * - Fixed initial supply of 2 billion tokens
+ * - Annual mint cap of 2% after Nov 15, 2025
+ * - One-year cooldown between mint operations
+ * - ERC20Permit for improved UX with gasless approvals
+ * - Token Recovery: Ability to recover accidentally sent tokens
+ */
 contract XYZ is IERC165, Ownable, ERC20, ERC20Burnable, ERC20Permit {
     using SafeTransferLib for address;
 

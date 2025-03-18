@@ -29,9 +29,9 @@ contract XYZ_OP is OptimismMintableERC20, ERC20Permit {
     function supportsInterface(bytes4 _interfaceId) public pure override(OptimismMintableERC20) returns (bool) {
         return
             _interfaceId == type(IERC20).interfaceId ||
-            _interfaceId == type(IERC165).interfaceId ||
             _interfaceId == type(IERC20Permit).interfaceId ||
-            _interfaceId == type(IOptimismMintableERC20).interfaceId;
+            _interfaceId == type(IERC165).interfaceId ||
+            super.supportsInterface(_interfaceId);
     }
 
     /// @notice Resolves the inheritance conflict between ERC20 implementations

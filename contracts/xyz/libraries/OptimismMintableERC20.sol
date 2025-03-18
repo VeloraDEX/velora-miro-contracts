@@ -25,6 +25,10 @@ import { ISemver } from "@eth-optimism/contracts-bedrock/src/universal/ISemver.s
  * 3. Added 'virtual' keyword to the decimals() function to allow overriding in derived contracts.
  *    This enables handling of function conflicts when inheriting from multiple
  *    contracts that both implement decimals() (like ERC20Permit in XYZ_OP.sol).
+ *
+ * 4. Changed the supportsInterface() function visibility from 'external' to 'public' to enable
+ *    proper inheritance and overriding in derived contracts. This allows the XYZ_OP contract to
+ *    extend interface support while still calling the parent implementation via super.
  */
 contract OptimismMintableERC20 is IOptimismMintableERC20, ILegacyMintableERC20, ERC20, ISemver {
     /// @notice Address of the corresponding version of this token on the remote chain.
@@ -97,7 +101,7 @@ contract OptimismMintableERC20 is IOptimismMintableERC20, ILegacyMintableERC20, 
     /// @notice ERC165 interface check function.
     /// @param _interfaceId Interface ID to check.
     /// @return Whether or not the interface is supported by this contract.
-    function supportsInterface(bytes4 _interfaceId) external pure virtual returns (bool) {
+    function supportsInterface(bytes4 _interfaceId) public pure virtual returns (bool) {
         bytes4 iface1 = type(IERC165).interfaceId;
         // Interface corresponding to the legacy L2StandardERC20.
         bytes4 iface2 = type(ILegacyMintableERC20).interfaceId;

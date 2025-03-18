@@ -68,6 +68,7 @@ describe('XYZ_OP Token', function () {
     const IERC165_ID = '0x01ffc9a7';
     const IERC20Permit_ID = '0x9d8ff7da';
     const IOptimismMintableERC20_ID = '0xec4fc8e3';
+    const ILegacyMintableERC20_ID = '0x1d1d8b63';
 
     it('Should support IERC165, IERC20, and ERC20Permit interfaces', async function () {
       const { xyz_op } = await loadFixture(deployXYZ_OPFixture);
@@ -75,6 +76,10 @@ describe('XYZ_OP Token', function () {
       expect(await xyz_op.supportsInterface(IERC20_ID)).to.be.true;
       expect(await xyz_op.supportsInterface(IERC165_ID)).to.be.true;
       expect(await xyz_op.supportsInterface(IERC20Permit_ID)).to.be.true;
+      expect(await xyz_op.supportsInterface(ILegacyMintableERC20_ID)).to.be
+        .true;
+      expect(await xyz_op.supportsInterface(IOptimismMintableERC20_ID)).to.be
+        .true;
     });
 
     it('Should support IOptimismMintableERC20 interface', async function () {

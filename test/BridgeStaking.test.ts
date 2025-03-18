@@ -250,7 +250,7 @@ describe('BridgeStaking', function () {
         expect(stakeBalanceAfter).to.be.gt(stakeBalanceBefore);
       });
 
-      it('should return false if stake already executed', async () => {
+      it('should revert with AlreadyExecuted if stake already executed', async () => {
         const { bridgeStaking, xyz, weth, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
 
@@ -295,22 +295,29 @@ describe('BridgeStaking', function () {
             encodedMessage,
           );
 
-        // Check return value of additional handler call
+        // Try to call handler again with same message 
         await weth.connect(spokePool).deposit({ value: ethToDeposit });
         await weth.connect(spokePool).transfer(bridgeStaking, ethToDeposit);
-        const result = await bridgeStaking
-          .connect(spokePool)
-          .handleV3AcrossMessage.staticCall(
-            weth,
-            ethToDeposit,
-            ethers.ZeroAddress,
-            encodedMessage,
-          );
-
-        expect(result).to.be.equal(false);
+        
+        // Calculate key for error assertion
+        const key = ethers.keccak256(encodedMessage);
+        
+        await expect(
+          bridgeStaking
+            .connect(spokePool)
+            .handleV3AcrossMessage(
+              weth,
+              ethToDeposit,
+              ethers.ZeroAddress,
+              encodedMessage,
+            )
+        ).to.be.revertedWithCustomError(
+          bridgeStaking,
+          'AlreadyExecuted'
+        ).withArgs(key);
       });
 
-      it('should return false if received amount does not match encoded amount', async () => {
+      it('should revert with AmountMismatch if received amount does not match encoded amount', async () => {
         const { bridgeStaking, xyz, weth, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
 
@@ -334,7 +341,12 @@ describe('BridgeStaking', function () {
           ],
         );
 
-        // Check with incorrect XYZ amount
+        // Calculate key for error assertion
+        const key = ethers.keccak256(encodedMessage);
+        const incorrectXyzAmount = xyzToDeposit - 1n; // less than encoded in message
+        const incorrectWethAmount = ethToDeposit - 1n; // less than encoded in message
+
+        // Test with correct XYZ amount (should pass)
         await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
         const resultWithCorrectXyzAmount = await bridgeStaking
           .connect(spokePool)
@@ -344,23 +356,27 @@ describe('BridgeStaking', function () {
             ethers.ZeroAddress,
             encodedMessage,
           );
-
-        const resultWithIncorrectXyzAmount = await bridgeStaking
-          .connect(spokePool)
-          .handleV3AcrossMessage.staticCall(
-            xyz,
-            xyzToDeposit - 1n, // less than encoded in message
-            ethers.ZeroAddress,
-            encodedMessage,
-          );
-
         expect(resultWithCorrectXyzAmount).to.equal(true);
-        expect(resultWithIncorrectXyzAmount).to.equal(false);
 
-        // Check with WETH
+        // Test with incorrect XYZ amount (should revert)
+        // Use checksummed address for precise validation
+        await expect(
+          bridgeStaking
+            .connect(spokePool)
+            .handleV3AcrossMessage(
+              xyz,
+              incorrectXyzAmount,
+              ethers.ZeroAddress,
+              encodedMessage,
+            )
+        ).to.be.revertedWithCustomError(
+          bridgeStaking,
+          'AmountMismatch'
+        ).withArgs(key, await xyz.getAddress(), incorrectXyzAmount, xyzToDeposit);
+
+        // Test with correct WETH amount (should pass)
         await weth.connect(spokePool).deposit({ value: ethToDeposit });
         await weth.connect(spokePool).transfer(bridgeStaking, ethToDeposit);
-
         const resultWithCorrectWethAmount = await bridgeStaking
           .connect(spokePool)
           .handleV3AcrossMessage.staticCall(
@@ -369,18 +385,24 @@ describe('BridgeStaking', function () {
             ethers.ZeroAddress,
             encodedMessage,
           );
-
-        const resultWithIncorrectWethAmount = await bridgeStaking
-          .connect(spokePool)
-          .handleV3AcrossMessage.staticCall(
-            weth,
-            ethToDeposit - 1n, // less than encoded in message
-            ethers.ZeroAddress,
-            encodedMessage,
-          );
-
         expect(resultWithCorrectWethAmount).to.equal(true);
-        expect(resultWithIncorrectWethAmount).to.equal(false);
+
+        // Test with incorrect WETH amount (should revert)
+        // Use checksummed address for precise validation
+        const wethChecksummedAddress = ethers.getAddress(wethAddress);
+        await expect(
+          bridgeStaking
+            .connect(spokePool)
+            .handleV3AcrossMessage(
+              weth,
+              incorrectWethAmount,
+              ethers.ZeroAddress,
+              encodedMessage,
+            )
+        ).to.be.revertedWithCustomError(
+          bridgeStaking,
+          'AmountMismatch'
+        ).withArgs(key, wethChecksummedAddress, incorrectWethAmount, ethToDeposit);
       });
 
       it('should revert if not called by Spoke Pool', async () => {
@@ -534,6 +556,120 @@ describe('BridgeStaking', function () {
           bridgeStaking,
           'InsufficientReceivedAmount',
         );
+      });
+
+      it('should revert with TokensAlreadyReceived when sending same token twice', async () => {
+        const { bridgeStaking, xyz, spokePool, beneficiary } = 
+          await loadFixture(deployBridgeStakingFixture);
+        
+        // Create message data and encode it
+        const messageData = {
+          id: 0,
+          chainId: 1,
+          xyzAmount: xyzToDeposit,
+          wethAmount: ethToDeposit,
+          beneficiary: beneficiary.address,
+        };
+        
+        const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          [
+            messageData.id, 
+            messageData.chainId,
+            messageData.xyzAmount, 
+            messageData.wethAmount, 
+            messageData.beneficiary
+          ]
+        );
+        
+        // Send XYZ first time (should succeed)
+        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        await bridgeStaking
+          .connect(spokePool)
+          .handleV3AcrossMessage(
+            xyz, 
+            xyzToDeposit, 
+            ethers.ZeroAddress, 
+            encodedMessage
+          );
+        
+        // Calculate key for error assertion
+        const key = ethers.keccak256(encodedMessage);
+        const xyzAddressChecksummed = await ethers.getAddress(await xyz.getAddress());
+        
+        // Try sending XYZ again with same message (should revert)
+        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        await expect(
+          bridgeStaking
+            .connect(spokePool)
+            .handleV3AcrossMessage(
+              xyz, 
+              xyzToDeposit, 
+              ethers.ZeroAddress, 
+              encodedMessage
+            )
+        ).to.be.revertedWithCustomError(
+          bridgeStaking,
+          'TokensAlreadyReceived'
+        ).withArgs(key, xyzAddressChecksummed);
+      });
+
+      it('should revert with TokensAlreadyReceived when sending WETH twice', async () => {
+        const { bridgeStaking, weth, spokePool, beneficiary } = 
+          await loadFixture(deployBridgeStakingFixture);
+        
+        // Create message data and encode it
+        const messageData = {
+          id: 0,
+          chainId: 1,
+          xyzAmount: xyzToDeposit,
+          wethAmount: ethToDeposit,
+          beneficiary: beneficiary.address,
+        };
+        
+        const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
+          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          [
+            messageData.id, 
+            messageData.chainId,
+            messageData.xyzAmount, 
+            messageData.wethAmount, 
+            messageData.beneficiary
+          ]
+        );
+        
+        // Send WETH first time (should succeed)
+        await weth.connect(spokePool).deposit({ value: ethToDeposit });
+        await weth.connect(spokePool).transfer(bridgeStaking, ethToDeposit);
+        await bridgeStaking
+          .connect(spokePool)
+          .handleV3AcrossMessage(
+            weth, 
+            ethToDeposit, 
+            ethers.ZeroAddress, 
+            encodedMessage
+          );
+        
+        // Calculate key for error assertion
+        const key = ethers.keccak256(encodedMessage);
+        const wethAddressChecksummed = await ethers.getAddress(await weth.getAddress());
+        
+        // Try sending WETH again with same message (should revert)
+        await weth.connect(spokePool).deposit({ value: ethToDeposit });
+        await weth.connect(spokePool).transfer(bridgeStaking, ethToDeposit);
+        await expect(
+          bridgeStaking
+            .connect(spokePool)
+            .handleV3AcrossMessage(
+              weth, 
+              ethToDeposit, 
+              ethers.ZeroAddress, 
+              encodedMessage
+            )
+        ).to.be.revertedWithCustomError(
+          bridgeStaking,
+          'TokensAlreadyReceived'
+        ).withArgs(key, wethAddressChecksummed);
       });
     });
   });

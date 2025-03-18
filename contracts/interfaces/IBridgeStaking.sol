@@ -50,6 +50,22 @@ interface IBridgeStaking is IAcrossMessageHandler {
     /// @notice Trying to resque funds of staking that has not started
     error StakingNotStarted();
 
+    /// @notice Transaction with this ID has already been executed
+    /// @param transactionId The hash/ID of the transaction
+    error AlreadyExecuted(bytes32 transactionId);
+
+    /// @notice The received amount doesn't match the expected amount
+    /// @param transactionId The hash/ID of the transaction
+    /// @param token The token address with the mismatch
+    /// @param received The amount received
+    /// @param expected The amount expected
+    error AmountMismatch(bytes32 transactionId, address token, uint256 received, uint256 expected);
+
+    /// @notice Tokens for this transaction have already been received
+    /// @param transactionId The hash/ID of the transaction
+    /// @param token The token address
+    error TokensAlreadyReceived(bytes32 transactionId, address token);
+
     /*//////////////////////////////////////////////////////////////
                              EVENTS
     //////////////////////////////////////////////////////////////*/
@@ -83,17 +99,6 @@ interface IBridgeStaking is IAcrossMessageHandler {
         uint256 sourceChainId,
         bytes message
     );
-
-    /// @notice Emitted instead of reverting when received amount from deposit doesn't match staking amount
-    /// @param receivedAmount Amount received from deposit
-    /// @param expectedAmount Staking amount from encoded message
-    /// @param message Encoded message for `handleAcrossMessage`
-
-    event MessageStakingAmountsMismatch(uint256 receivedAmount, uint256 expectedAmount, bytes message);
-
-    /// @notice Emitted instead of reverting when staking is already executed
-    /// @param message Encoded message for `handleAcrossMessage`
-    event MessageStakingAlreadyExecuted(bytes message);
 
     /// @notice Staking funds have been rescued and transferred to beneficiary
     /// @param user Beneficiary of the staking

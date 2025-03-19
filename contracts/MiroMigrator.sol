@@ -332,7 +332,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
     /// @notice Internal function to unstake sePSP2
     /// @param sePSP2Amount sePSP2 amount to unstake
-    /// @return (withdrawRequestId, pspAmount, wethAmount) Withdrawal request id with received PSP and WETH amounts
+    /// @return (pspAmount, wethAmount) Withdrawal request id with received PSP and WETH amounts
     function _unstakeSePSP2(
         uint256 sePSP2Amount,
         uint256 minPspAmount,

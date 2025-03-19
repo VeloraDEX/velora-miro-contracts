@@ -170,13 +170,15 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /// @inheritdoc IMiroMigrator
     function migrateSePSP2toSeXYZ(
         uint256 sePSP2Amount,
+        uint256 minPspAmount,
+        uint256 minWethAmount,
         uint256 minBptOut,
         bytes calldata permitData
     ) external whenNotPaused {
         SE_PSP2.permit(permitData);
 
         // Unstake sePSP2
-        (uint256 pspAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount);
+        (uint256 pspAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount, minPspAmount, minWethAmount);
 
         // Burn PSP
         PSP.safeTransfer(BURN_ADDR, pspAmount);
@@ -244,6 +246,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /// @inheritdoc IMiroMigrator
     function migrateSePSP2toSeXYZAndBridge(
         uint256 sePSP2Amount,
+        uint256 minPspAmount,
+        uint256 minWethAmount,
         uint256 destChainId,
         address beneficiary,
         BridgeData calldata xyzBridgeData,
@@ -261,7 +265,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
         SE_PSP2.permit(permitData);
 
-        (uint256 xyzAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount);
+        (uint256 xyzAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount, minPspAmount, minWethAmount);
 
         // Get ID for the bridge message
         uint256 id = ISeXYZ(SE_XYZ).useNextId(beneficiary);
@@ -325,7 +329,11 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /// @notice Internal function to unstake sePSP2
     /// @param sePSP2Amount sePSP2 amount to unstake
     /// @return (withdrawRequestId, pspAmount, wethAmount) Withdrawal request id with received PSP and WETH amounts
-    function _unstakeSePSP2(uint256 sePSP2Amount) internal returns (uint256, uint256) {
+    function _unstakeSePSP2(
+        uint256 sePSP2Amount,
+        uint256 minPspAmount,
+        uint256 minWethAmount
+    ) internal returns (uint256, uint256) {
         SE_PSP2.safeTransferFrom(msg.sender, address(this), sePSP2Amount);
 
         // The following withdraw request will have this id
@@ -335,7 +343,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         ISePSP2(SE_PSP2).requestWithdraw(sePSP2Amount);
 
         // Withdraw sePSP2 -> PSP + WETH
-        ISePSP2(SE_PSP2).withdrawPSPAndWeth(withdrawRequestId, 0, 0);
+        ISePSP2(SE_PSP2).withdrawPSPAndWeth(withdrawRequestId, minPspAmount, minWethAmount);
 
         // Just withdrawn
         uint256 wethAmount = WETH.getBalance();

@@ -75,6 +75,9 @@ describe('MiroMigrator', function () {
   const xyzToDeposit = 100n * 10n ** 18n;
   const ethToDeposit = (100n * 10n ** 18n) / 4n;
 
+  const minPspAmount = 1;
+  const minWethAmount = 1;
+
   // Cross-chain mock config
   const destChainId = 10;
 
@@ -619,7 +622,7 @@ describe('MiroMigrator', function () {
         await sePsp2.connect(user).approve(miroMigrator, sePsp2BalanceBefore);
         await miroMigrator
           .connect(user)
-          .migrateSePSP2toSeXYZ(sePsp2BalanceBefore, 1, '0x');
+          .migrateSePSP2toSeXYZ(sePsp2BalanceBefore, minPspAmount, minWethAmount, 1, '0x');
 
         const sePsp2BalanceAfter = await sePsp2.balanceOf(user);
         const seXYZBalanceAfter = await seXYZ.balanceOf(user);
@@ -654,7 +657,7 @@ describe('MiroMigrator', function () {
         await expect(
           miroMigrator
             .connect(user)
-            .migrateSePSP2toSeXYZ(sePsp2ToMigrate, 1, '0x'),
+            .migrateSePSP2toSeXYZ(sePsp2ToMigrate, minPspAmount, minWethAmount, 1, '0x'),
         ).to.be.revertedWithCustomError(miroMigrator, 'EnforcedPause');
       });
     });
@@ -964,6 +967,8 @@ describe('MiroMigrator', function () {
           .connect(user)
           .migrateSePSP2toSeXYZAndBridge(
             sePSP2ToMigrate,
+            minPspAmount,
+            minWethAmount,
             destChainId,
             user.address,
             mockBridgeData,
@@ -1001,6 +1006,8 @@ describe('MiroMigrator', function () {
           .connect(user)
           .migrateSePSP2toSeXYZAndBridge(
             sePSP2ToMigrate,
+            minPspAmount,
+            minWethAmount,
             destChainId,
             ethers.ZeroAddress,
             mockBridgeData,
@@ -1042,6 +1049,8 @@ describe('MiroMigrator', function () {
             .connect(user)
             .migrateSePSP2toSeXYZAndBridge(
               sePSP2ToMigrate,
+              minPspAmount,
+              minWethAmount,
               destChainId,
               user.address,
               mockBridgeData,
@@ -1075,6 +1084,8 @@ describe('MiroMigrator', function () {
             .connect(user)
             .migrateSePSP2toSeXYZAndBridge(
               sePSP2ToMigrate,
+              minPspAmount,
+              minWethAmount,
               unsupportedDestChainId,
               user.address,
               mockBridgeData,

@@ -103,9 +103,17 @@ interface IMiroMigrator {
 
     /// @notice Migrates sePSP2 to seXYZ
     /// @param sePSP2Amount Amount of sePSP2 to migrate
+    /// @param minPspAmount Minimum PSP amount to unstake
+    /// @param minWethAmount Minimum WETH amount to unstake
     /// @param minBptOut Minimum received amount of seXYZ
     /// @param permitData Optional encoded sePSP2 permit data
-    function migrateSePSP2toSeXYZ(uint256 sePSP2Amount, uint256 minBptOut, bytes calldata permitData) external;
+    function migrateSePSP2toSeXYZ(
+        uint256 sePSP2Amount,
+        uint256 minPspAmount,
+        uint256 minWethAmount,
+        uint256 minBptOut,
+        bytes calldata permitData
+    ) external;
 
     /*//////////////////////////////////////////////////////////////
                           BRIDGE
@@ -130,6 +138,8 @@ interface IMiroMigrator {
 
     /// @notice Migrates sePSP2 to seXYZ and bridges seXYZ to another supported chain
     /// @param sePSP2Amount Amount of sePSP2 to migrate
+    /// @param minPspAmount Minimum PSP amount to unstake
+    /// @param minWethAmount Minimum WETH amount to unstake
     /// @param destChainId Destination chain to receive seXYZ on
     /// @param beneficiary Address to receive seXYZ on destination chain
     /// @param xyzBridgeData Struct containing data for performing cross-chain bridging of XYZ using Across Protocol
@@ -137,6 +147,8 @@ interface IMiroMigrator {
     /// @param permitData Optional encoded sePSP permit data
     function migrateSePSP2toSeXYZAndBridge(
         uint256 sePSP2Amount,
+        uint256 minPspAmount,
+        uint256 minWethAmount,
         uint256 destChainId,
         address beneficiary,
         BridgeData calldata xyzBridgeData,

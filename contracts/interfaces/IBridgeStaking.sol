@@ -86,6 +86,21 @@ interface IBridgeStaking is IAcrossMessageHandler {
         bytes message
     );
 
+    /// @notice Stake bridging has been failed after receiving second Across deposit,
+    ///         funds are refunded to the beneficiary
+    /// @param user Beneficiary of the staking
+    /// @param xyzAmount XYZ amount to bridge & stake
+    /// @param wethAmount WETH amount to bridge & stake
+    /// @param sourceChainId Source chain
+    /// @param message Encoded message for `handleAcrossMessage`
+    event StakeBridgingFailed(
+        address indexed user,
+        uint256 indexed xyzAmount,
+        uint256 indexed wethAmount,
+        uint256 sourceChainId,
+        bytes message
+    );
+
     /// @notice Stake bridging has been executed after receiving second Across deposit
     /// @param user Beneficiary of the staking
     /// @param xyzAmount XYZ amount to bridge & stake

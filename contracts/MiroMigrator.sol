@@ -198,6 +198,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         uint256 xyzAmount,
         uint256 wethAmount,
         uint256 destChainId,
+        uint256 minDestBptAmount,
         address beneficiary,
         BridgeData calldata xyzBridgeData,
         BridgeData calldata wethBridgeData,
@@ -232,6 +233,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             id,
             xyzAmount - xyzBridgeData.relayerFee,
             wethAmount - wethBridgeData.relayerFee,
+            minDestBptAmount,
             beneficiary
         );
 
@@ -249,6 +251,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         uint256 minPspAmount,
         uint256 minWethAmount,
         uint256 destChainId,
+        uint256 minDestBptAmount,
         address beneficiary,
         BridgeData calldata xyzBridgeData,
         BridgeData calldata wethBridgeData,
@@ -281,6 +284,7 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             id,
             xyzAmount - xyzBridgeData.relayerFee,
             wethAmount - wethBridgeData.relayerFee,
+            minDestBptAmount,
             beneficiary
         );
 
@@ -356,15 +360,17 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /// @param id Staking ID
     /// @param xyzAmount Amount of XYZ to bridge and stake
     /// @param wethAmount Amount of WETH to bridge and stake
+    /// @param minDestBptAmount Minimum amount of BPT token on dest chain to receive
     /// @param beneficiary Staking beneficiary
     /// @return message Encoded data for BridgeStaking contract, including chain ID
     function _encodeBridgeMessage(
         uint256 id,
         uint256 xyzAmount,
         uint256 wethAmount,
+        uint256 minDestBptAmount,
         address beneficiary
     ) internal view returns (bytes memory message) {
-        return abi.encode(id, block.chainid, xyzAmount, wethAmount, beneficiary);
+        return abi.encode(id, block.chainid, xyzAmount, wethAmount, minDestBptAmount, beneficiary);
     }
 
     /// @notice Internal function to deposit funds to Across Spoke Pool during cross-chain bridging

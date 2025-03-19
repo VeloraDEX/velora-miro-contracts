@@ -2,7 +2,7 @@ import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers';
 import { expect } from 'chai';
 import { ethers } from 'hardhat';
 import { IWeightedPoolFactoryV4__factory as IWeightedPoolFactoryV4 } from '../typechain-types';
-import { AddressLike, BigNumberish, BytesLike } from 'ethers';
+import { AddressLike, BigNumberish, BytesLike, MaxInt256 } from 'ethers';
 
 describe('BridgeStaking', function () {
   // all addresses constants should be lowercased
@@ -18,6 +18,8 @@ describe('BridgeStaking', function () {
   const balancerVaultAddress = '0xba12222222228d8ba445958a75a0704d566bf2c8';
   const xyzToDeposit = 100n * 10n ** 18n;
   const ethToDeposit = (100n * 10n ** 18n) / 4n;
+
+  const minBptAmount = 1n;
 
   async function deployAndMintXYZFixture() {
     const [owner, xyzDao, user] = await ethers.getSigners();
@@ -207,16 +209,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
@@ -250,6 +254,66 @@ describe('BridgeStaking', function () {
         expect(stakeBalanceAfter).to.be.gt(stakeBalanceBefore);
       });
 
+      it('should return funds to beneficiary in case stake failed', async () => {
+        const { bridgeStaking, xyz, weth, spokePool, beneficiary } =
+          await loadFixture(deployBridgeStakingFixture);
+
+        const xyzBalanceBefore = await xyz.balanceOf(beneficiary);
+        const wethBalanceBefore = await weth.balanceOf(beneficiary);
+
+        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        const messageData = {
+          id: 1,
+          chainId: 1,
+          xyzAmount: xyzToDeposit,
+          wethAmount: ethToDeposit,
+          minBptAmount: MaxInt256,
+          beneficiary: beneficiary.address,
+        };
+
+        const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          [
+            messageData.id,
+            messageData.chainId,
+            messageData.xyzAmount,
+            messageData.wethAmount,
+            messageData.minBptAmount,
+            messageData.beneficiary,
+          ],
+        );
+
+        // Send xyz and call handler
+        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        await bridgeStaking
+          .connect(spokePool)
+          .handleV3AcrossMessage(
+            xyz,
+            xyzToDeposit,
+            ethers.ZeroAddress,
+            encodedMessage,
+          );
+
+        // Send weth and call handler
+        await weth.connect(spokePool).deposit({ value: ethToDeposit });
+        await weth.connect(spokePool).transfer(bridgeStaking, ethToDeposit);
+        await bridgeStaking
+          .connect(spokePool)
+          .handleV3AcrossMessage(
+            weth,
+            ethToDeposit,
+            ethers.ZeroAddress,
+            encodedMessage,
+          );
+
+        // Check balance
+        const xyzBalanceAfter = await xyz.balanceOf(beneficiary);
+        const wethBalanceAfter = await weth.balanceOf(beneficiary);
+
+        expect(xyzBalanceAfter - xyzBalanceBefore).to.be.eq(xyzToDeposit);
+        expect(wethBalanceAfter - wethBalanceBefore).to.be.eq(ethToDeposit);
+      });
+
       it('should revert with AlreadyExecuted if stake already executed', async () => {
         const { bridgeStaking, xyz, weth, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
@@ -260,16 +324,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
@@ -295,13 +361,13 @@ describe('BridgeStaking', function () {
             encodedMessage,
           );
 
-        // Try to call handler again with same message 
+        // Try to call handler again with same message
         await weth.connect(spokePool).deposit({ value: ethToDeposit });
         await weth.connect(spokePool).transfer(bridgeStaking, ethToDeposit);
-        
+
         // Calculate key for error assertion
         const key = ethers.keccak256(encodedMessage);
-        
+
         await expect(
           bridgeStaking
             .connect(spokePool)
@@ -310,11 +376,10 @@ describe('BridgeStaking', function () {
               ethToDeposit,
               ethers.ZeroAddress,
               encodedMessage,
-            )
-        ).to.be.revertedWithCustomError(
-          bridgeStaking,
-          'AlreadyExecuted'
-        ).withArgs(key);
+            ),
+        )
+          .to.be.revertedWithCustomError(bridgeStaking, 'AlreadyExecuted')
+          .withArgs(key);
       });
 
       it('should revert with AmountMismatch if received amount does not match encoded amount', async () => {
@@ -327,16 +392,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
@@ -368,11 +435,15 @@ describe('BridgeStaking', function () {
               incorrectXyzAmount,
               ethers.ZeroAddress,
               encodedMessage,
-            )
-        ).to.be.revertedWithCustomError(
-          bridgeStaking,
-          'AmountMismatch'
-        ).withArgs(key, await xyz.getAddress(), incorrectXyzAmount, xyzToDeposit);
+            ),
+        )
+          .to.be.revertedWithCustomError(bridgeStaking, 'AmountMismatch')
+          .withArgs(
+            key,
+            await xyz.getAddress(),
+            incorrectXyzAmount,
+            xyzToDeposit,
+          );
 
         // Test with correct WETH amount (should pass)
         await weth.connect(spokePool).deposit({ value: ethToDeposit });
@@ -398,11 +469,15 @@ describe('BridgeStaking', function () {
               incorrectWethAmount,
               ethers.ZeroAddress,
               encodedMessage,
-            )
-        ).to.be.revertedWithCustomError(
-          bridgeStaking,
-          'AmountMismatch'
-        ).withArgs(key, wethChecksummedAddress, incorrectWethAmount, ethToDeposit);
+            ),
+        )
+          .to.be.revertedWithCustomError(bridgeStaking, 'AmountMismatch')
+          .withArgs(
+            key,
+            wethChecksummedAddress,
+            incorrectWethAmount,
+            ethToDeposit,
+          );
       });
 
       it('should revert if not called by Spoke Pool', async () => {
@@ -419,16 +494,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
@@ -455,16 +532,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
@@ -489,16 +568,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount: minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
@@ -528,16 +609,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
@@ -559,101 +642,107 @@ describe('BridgeStaking', function () {
       });
 
       it('should revert with TokensAlreadyReceived when sending same token twice', async () => {
-        const { bridgeStaking, xyz, spokePool, beneficiary } = 
+        const { bridgeStaking, xyz, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
-        
+
         // Create message data and encode it
         const messageData = {
           id: 0,
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount: minBptAmount,
           beneficiary: beneficiary.address,
         };
-        
+
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
-            messageData.id, 
+            messageData.id,
             messageData.chainId,
-            messageData.xyzAmount, 
-            messageData.wethAmount, 
-            messageData.beneficiary
-          ]
+            messageData.xyzAmount,
+            messageData.wethAmount,
+            messageData.minBptAmount,
+            messageData.beneficiary,
+          ],
         );
-        
         // Send XYZ first time (should succeed)
         await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
         await bridgeStaking
           .connect(spokePool)
           .handleV3AcrossMessage(
-            xyz, 
-            xyzToDeposit, 
-            ethers.ZeroAddress, 
-            encodedMessage
+            xyz,
+            xyzToDeposit,
+            ethers.ZeroAddress,
+            encodedMessage,
           );
-        
+
         // Calculate key for error assertion
         const key = ethers.keccak256(encodedMessage);
-        const xyzAddressChecksummed = await ethers.getAddress(await xyz.getAddress());
-        
+        const xyzAddressChecksummed = await ethers.getAddress(
+          await xyz.getAddress(),
+        );
+
         // Try sending XYZ again with same message (should revert)
         await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
         await expect(
           bridgeStaking
             .connect(spokePool)
             .handleV3AcrossMessage(
-              xyz, 
-              xyzToDeposit, 
-              ethers.ZeroAddress, 
-              encodedMessage
-            )
-        ).to.be.revertedWithCustomError(
-          bridgeStaking,
-          'TokensAlreadyReceived'
-        ).withArgs(key, xyzAddressChecksummed);
+              xyz,
+              xyzToDeposit,
+              ethers.ZeroAddress,
+              encodedMessage,
+            ),
+        )
+          .to.be.revertedWithCustomError(bridgeStaking, 'TokensAlreadyReceived')
+          .withArgs(key, xyzAddressChecksummed);
       });
 
       it('should revert with TokensAlreadyReceived when sending WETH twice', async () => {
-        const { bridgeStaking, weth, spokePool, beneficiary } = 
+        const { bridgeStaking, weth, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
-        
+
         // Create message data and encode it
         const messageData = {
           id: 0,
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount: minBptAmount,
           beneficiary: beneficiary.address,
         };
-        
+
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
-            messageData.id, 
+            messageData.id,
             messageData.chainId,
-            messageData.xyzAmount, 
-            messageData.wethAmount, 
-            messageData.beneficiary
-          ]
+            messageData.xyzAmount,
+            messageData.wethAmount,
+            messageData.minBptAmount,
+            messageData.beneficiary,
+          ],
         );
-        
+
         // Send WETH first time (should succeed)
         await weth.connect(spokePool).deposit({ value: ethToDeposit });
         await weth.connect(spokePool).transfer(bridgeStaking, ethToDeposit);
         await bridgeStaking
           .connect(spokePool)
           .handleV3AcrossMessage(
-            weth, 
-            ethToDeposit, 
-            ethers.ZeroAddress, 
-            encodedMessage
+            weth,
+            ethToDeposit,
+            ethers.ZeroAddress,
+            encodedMessage,
           );
-        
+
         // Calculate key for error assertion
         const key = ethers.keccak256(encodedMessage);
-        const wethAddressChecksummed = await ethers.getAddress(await weth.getAddress());
-        
+        const wethAddressChecksummed = await ethers.getAddress(
+          await weth.getAddress(),
+        );
+
         // Try sending WETH again with same message (should revert)
         await weth.connect(spokePool).deposit({ value: ethToDeposit });
         await weth.connect(spokePool).transfer(bridgeStaking, ethToDeposit);
@@ -661,15 +750,14 @@ describe('BridgeStaking', function () {
           bridgeStaking
             .connect(spokePool)
             .handleV3AcrossMessage(
-              weth, 
-              ethToDeposit, 
-              ethers.ZeroAddress, 
-              encodedMessage
-            )
-        ).to.be.revertedWithCustomError(
-          bridgeStaking,
-          'TokensAlreadyReceived'
-        ).withArgs(key, wethAddressChecksummed);
+              weth,
+              ethToDeposit,
+              ethers.ZeroAddress,
+              encodedMessage,
+            ),
+        )
+          .to.be.revertedWithCustomError(bridgeStaking, 'TokensAlreadyReceived')
+          .withArgs(key, wethAddressChecksummed);
       });
     });
   });
@@ -688,16 +776,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
@@ -745,16 +835,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
@@ -801,16 +893,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
@@ -843,16 +937,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
@@ -881,16 +977,18 @@ describe('BridgeStaking', function () {
           chainId: 1,
           xyzAmount: xyzToDeposit,
           wethAmount: ethToDeposit,
+          minBptAmount,
           beneficiary: beneficiary.address,
         };
 
         const encodedMessage = ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint256', 'uint256', 'uint256', 'uint256', 'address'],
+          ['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'address'],
           [
             messageData.id,
             messageData.chainId,
             messageData.xyzAmount,
             messageData.wethAmount,
+            messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );

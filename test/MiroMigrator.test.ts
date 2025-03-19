@@ -77,6 +77,7 @@ describe('MiroMigrator', function () {
 
   const minPspAmount = 1;
   const minWethAmount = 1;
+  const minDestBptAmount = 1;
 
   // Cross-chain mock config
   const destChainId = 10;
@@ -622,7 +623,13 @@ describe('MiroMigrator', function () {
         await sePsp2.connect(user).approve(miroMigrator, sePsp2BalanceBefore);
         await miroMigrator
           .connect(user)
-          .migrateSePSP2toSeXYZ(sePsp2BalanceBefore, minPspAmount, minWethAmount, 1, '0x');
+          .migrateSePSP2toSeXYZ(
+            sePsp2BalanceBefore,
+            minPspAmount,
+            minWethAmount,
+            1,
+            '0x',
+          );
 
         const sePsp2BalanceAfter = await sePsp2.balanceOf(user);
         const seXYZBalanceAfter = await seXYZ.balanceOf(user);
@@ -657,7 +664,13 @@ describe('MiroMigrator', function () {
         await expect(
           miroMigrator
             .connect(user)
-            .migrateSePSP2toSeXYZ(sePsp2ToMigrate, minPspAmount, minWethAmount, 1, '0x'),
+            .migrateSePSP2toSeXYZ(
+              sePsp2ToMigrate,
+              minPspAmount,
+              minWethAmount,
+              1,
+              '0x',
+            ),
         ).to.be.revertedWithCustomError(miroMigrator, 'EnforcedPause');
       });
     });
@@ -732,8 +745,8 @@ describe('MiroMigrator', function () {
 
       assert(depositLog, 'Deposit Event not found');
 
-      const [, , , , beneficiary] = ethers.AbiCoder.defaultAbiCoder().decode(
-        ['uint', 'uint', 'uint', 'uint', 'address'],
+      const [, , , , , beneficiary] = ethers.AbiCoder.defaultAbiCoder().decode(
+        ['uint', 'uint', 'uint', 'uint', 'uint', 'address'],
         depositLog.args.message,
       );
 
@@ -762,6 +775,7 @@ describe('MiroMigrator', function () {
             xyzToDeposit,
             ethToDeposit,
             destChainId,
+            minDestBptAmount,
             user.address,
             mockBridgeData,
             mockBridgeData,
@@ -801,6 +815,7 @@ describe('MiroMigrator', function () {
             xyzToDeposit,
             ethToDeposit,
             destChainId,
+            minDestBptAmount,
             user.address,
             mockBridgeData,
             mockBridgeData,
@@ -836,6 +851,7 @@ describe('MiroMigrator', function () {
             xyzToDeposit,
             ethToDeposit,
             destChainId,
+            minDestBptAmount,
             ethers.ZeroAddress,
             mockBridgeData,
             mockBridgeData,
@@ -871,6 +887,7 @@ describe('MiroMigrator', function () {
             xyzToDeposit,
             ethToDeposit,
             destChainId,
+            minDestBptAmount,
             user.address,
             mockBridgeData,
             mockBridgeData,
@@ -905,6 +922,7 @@ describe('MiroMigrator', function () {
               xyzToDeposit,
               ethToDeposit,
               destChainId,
+              minDestBptAmount,
               ethers.ZeroAddress,
               mockBridgeData,
               mockBridgeData,
@@ -934,6 +952,7 @@ describe('MiroMigrator', function () {
             xyzToDeposit,
             ethToDeposit,
             11, // Unsupported
+            minDestBptAmount,
             ethers.ZeroAddress,
             mockBridgeData,
             mockBridgeData,
@@ -970,6 +989,7 @@ describe('MiroMigrator', function () {
             minPspAmount,
             minWethAmount,
             destChainId,
+            minDestBptAmount,
             user.address,
             mockBridgeData,
             mockBridgeData,
@@ -1009,6 +1029,7 @@ describe('MiroMigrator', function () {
             minPspAmount,
             minWethAmount,
             destChainId,
+            minDestBptAmount,
             ethers.ZeroAddress,
             mockBridgeData,
             mockBridgeData,
@@ -1052,6 +1073,7 @@ describe('MiroMigrator', function () {
               minPspAmount,
               minWethAmount,
               destChainId,
+              minDestBptAmount,
               user.address,
               mockBridgeData,
               mockBridgeData,
@@ -1087,6 +1109,7 @@ describe('MiroMigrator', function () {
               minPspAmount,
               minWethAmount,
               unsupportedDestChainId,
+              minDestBptAmount,
               user.address,
               mockBridgeData,
               mockBridgeData,

@@ -92,13 +92,17 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @notice Called by another contract (or system) to handle cross-chain messages.
-    ///         The `updatedMessage` encodes (uint256 XYZAmount, uint256 WETHAmount, address beneficiary).
-    ///
     /// @param receivedToken  The token being delivered in this transaction (must be XYZ or WETH)
     /// @param receivedAmount The amount of `receivedToken` delivered
     /// @param {sender}       The caller (for reference if needed)
-    /// @param updatedMessage Encoded data: (uint256 XYZAmount, uint256 WETHAmount, address beneficiary)
-    ///
+    /// @param updatedMessage Encoded data: (
+    ///                         unit256 id,
+    ///                         unit256 sourceChainId,
+    ///                         uint256 XYZAmount,
+    ///                         uint256 WETHAmount,
+    ///                         unit256 minBptAmount,
+    ///                         address beneficiary
+    ///                       );
     /// @return success True if, after this call, both tokens are received (i.e., "EXECUTED"); false otherwise
     function handleV3AcrossMessage(
         address receivedToken,
@@ -138,7 +142,46 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             revert AlreadyExecuted(key);
         }
 
-        // 2. Check amounts based on whether it's XYZ or WETH
+        // Check received token amount and update the state
+        _handleReceivedStakingToken(info, receivedToken, receivedAmount, key);
+
+        return _stake(info, sourceChainId, minBptAmount, updatedMessage);
+    }
+
+    /// @notice Internal function to decode bridge message passed to `handleV3AcrossMessage`
+    function _decodeBridgeMessage(
+        bytes memory message
+    )
+        internal
+        pure
+        returns (
+            uint256 sourceChainId,
+            uint256 xyzAmount,
+            uint256 wethAmount,
+            uint256 minBptAmount,
+            address beneficiary
+        )
+    {
+        // id, chain id, XYZAmount, WETHAmount, minBptAmount, beneficiary
+        (, sourceChainId, xyzAmount, wethAmount, minBptAmount, beneficiary) = abi.decode(
+            message,
+            (uint256, uint256, uint256, uint256, uint256, address)
+        );
+    }
+
+    /// @notice Internal function which handles received token
+    ///         Reverts on amount mismatch or if token was already received
+    /// @param info Staking data
+    /// @param receivedToken Token received from Across Pool
+    /// @param receivedToken Amount received from Across Pool
+    /// @param key Staking data storage key. Used for event emitting
+    function _handleReceivedStakingToken(
+        Staking storage info,
+        address receivedToken,
+        uint256 receivedAmount,
+        bytes32 key
+    ) internal {
+        // Check amounts based on whether it's XYZ or WETH
         if (receivedToken == XYZ) {
             // Must match the XYZAmount
             if (receivedAmount != info.xyzAmount) {
@@ -166,10 +209,13 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             allocatedTokens[WETH] += receivedAmount;
             info.wethReceived = true;
         }
-
-        return _stake(info, sourceChainId, minBptAmount, updatedMessage);
     }
 
+    /// @notice Internal function which tries to perform staking if both tokens are received
+    /// @param info Staking data
+    /// @param sourceChainId Source chain of the bridging
+    /// @param minBptAmount Minimum received BPT for staking
+    /// @param updatedMessage Message received with `handleAcrossMessage`
     function _stake(
         Staking storage info,
         uint256 sourceChainId,
@@ -212,26 +258,6 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             _rescuePendingFunds(info, updatedMessage);
             return false;
         }
-    }
-
-    function _decodeBridgeMessage(
-        bytes memory message
-    )
-        internal
-        pure
-        returns (
-            uint256 sourceChainId,
-            uint256 xyzAmount,
-            uint256 wethAmount,
-            uint256 minBptAmount,
-            address beneficiary
-        )
-    {
-        // id, chain id, XYZAmount, WETHAmount, minBptAmount, beneficiary
-        (, sourceChainId, xyzAmount, wethAmount, minBptAmount, beneficiary) = abi.decode(
-            message,
-            (uint256, uint256, uint256, uint256, uint256, address)
-        );
     }
 
     /*//////////////////////////////////////////////////////////////

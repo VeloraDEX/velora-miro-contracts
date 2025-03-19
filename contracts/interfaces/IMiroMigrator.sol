@@ -103,9 +103,17 @@ interface IMiroMigrator {
 
     /// @notice Migrates sePSP2 to seXYZ
     /// @param sePSP2Amount Amount of sePSP2 to migrate
+    /// @param minPspAmount Minimum PSP amount to unstake
+    /// @param minWethAmount Minimum WETH amount to unstake
     /// @param minBptOut Minimum received amount of seXYZ
     /// @param permitData Optional encoded sePSP2 permit data
-    function migrateSePSP2toSeXYZ(uint256 sePSP2Amount, uint256 minBptOut, bytes calldata permitData) external;
+    function migrateSePSP2toSeXYZ(
+        uint256 sePSP2Amount,
+        uint256 minPspAmount,
+        uint256 minWethAmount,
+        uint256 minBptOut,
+        bytes calldata permitData
+    ) external;
 
     /*//////////////////////////////////////////////////////////////
                           BRIDGE
@@ -114,6 +122,8 @@ interface IMiroMigrator {
     /// @notice Bridges both XYZ and WETH and then stakes to seXYZ on another supported chain
     /// @param xyzAmount The amount of XYZ tokens to stake
     /// @param wethAmount The amount of WETH tokens to bridge
+    /// @param destChainId Destination chain
+    /// @param minDestBptAmount Minimum amount of BPT token on dest chain to receive
     /// @param beneficiary Address to receive seXYZ on destination chain
     /// @param xyzBridgeData Struct containing data for performing cross-chain bridging of XYZ using Across Protocol
     /// @param wethBridgeData Struct containing data for performing cross-chain bridging of WETH using Across Protocol
@@ -122,6 +132,7 @@ interface IMiroMigrator {
         uint256 xyzAmount,
         uint256 wethAmount,
         uint256 destChainId,
+        uint256 minDestBptAmount,
         address beneficiary,
         BridgeData calldata xyzBridgeData,
         BridgeData calldata wethBridgeData,
@@ -130,14 +141,20 @@ interface IMiroMigrator {
 
     /// @notice Migrates sePSP2 to seXYZ and bridges seXYZ to another supported chain
     /// @param sePSP2Amount Amount of sePSP2 to migrate
+    /// @param minPspAmount Minimum PSP amount to unstake
+    /// @param minWethAmount Minimum WETH amount to unstake
     /// @param destChainId Destination chain to receive seXYZ on
+    /// @param minDestBptAmount Minimum amount of BPT token on dest chain to receive
     /// @param beneficiary Address to receive seXYZ on destination chain
     /// @param xyzBridgeData Struct containing data for performing cross-chain bridging of XYZ using Across Protocol
     /// @param wethBridgeData Struct containing data for performing cross-chain bridging of WETH using Across Protocol
     /// @param permitData Optional encoded sePSP permit data
     function migrateSePSP2toSeXYZAndBridge(
         uint256 sePSP2Amount,
+        uint256 minPspAmount,
+        uint256 minWethAmount,
         uint256 destChainId,
+        uint256 minDestBptAmount,
         address beneficiary,
         BridgeData calldata xyzBridgeData,
         BridgeData calldata wethBridgeData,

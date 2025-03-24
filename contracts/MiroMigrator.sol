@@ -43,8 +43,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     address public immutable WETH;
 
     /// @notice Address to send burned tokens to
-    // TODO: temporary not a constant to be overridden in constructor
-    address public BURN_ADDR = 0x000000000000000000000000000000000000dEaD;
+    // TODO: temporary to prevent burning PSP for test tokens
+    address public BURN_ADDR = 0x96a18A51d8e8320CBa1E4aE45c69FBeC0146A14f;
 
     /// @notice seXYZ staked token address
     address public immutable SE_XYZ;
@@ -84,9 +84,6 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         PSP = ISePSP2(SE_PSP2).PSP();
         XYZ = ISeXYZ(SE_XYZ).XYZ();
         WETH = ISeXYZ(SE_XYZ).WETH();
-
-        // TODO: temporary to prevent burning PSP for test tokens
-        BURN_ADDR = address(this);
 
         SPOKE_POOL = spokePool;
 

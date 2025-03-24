@@ -172,6 +172,15 @@ contract TimeLockedERC20 is ITimeLockedERC20, ERC20Permit, Pausable, AccessContr
     }
 
     /*//////////////////////////////////////////////////////////////
+                            MIGRATOR
+    //////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc ITimeLockedERC20
+    function useNextId(address user) external onlyRole(MIGRATOR_ROLE) returns (uint256) {
+        return _userVsNextID[user]++;
+    }
+
+    /*//////////////////////////////////////////////////////////////
                               ADMIN
     //////////////////////////////////////////////////////////////*/
 

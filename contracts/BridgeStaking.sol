@@ -7,7 +7,6 @@ import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 
 // Interfaces
 import { IBridgeStaking } from "./interfaces/IBridgeStaking.sol";
-import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
 
 // Libraries
@@ -51,7 +50,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     ///         - One for WETH
     mapping(bytes32 hash => Staking data) public stakingData;
 
-    /// @notice Total amount of tokens that have been received but not yet allocated
+    /// @notice Total amount of tokens that have been received and allocated to pending staking
     mapping(address token => uint256 amount) public allocatedTokens;
 
     /*//////////////////////////////////////////////////////////////
@@ -93,13 +92,17 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @notice Called by another contract (or system) to handle cross-chain messages.
-    ///         The `updatedMessage` encodes (uint256 XYZAmount, uint256 WETHAmount, address beneficiary).
-    ///
     /// @param receivedToken  The token being delivered in this transaction (must be XYZ or WETH)
     /// @param receivedAmount The amount of `receivedToken` delivered
     /// @param {sender}       The caller (for reference if needed)
-    /// @param updatedMessage Encoded data: (uint256 XYZAmount, uint256 WETHAmount, address beneficiary)
-    ///
+    /// @param updatedMessage Encoded data: (
+    ///                         unit256 id,
+    ///                         unit256 sourceChainId,
+    ///                         uint256 XYZAmount,
+    ///                         uint256 WETHAmount,
+    ///                         unit256 minBptAmount,
+    ///                         address beneficiary
+    ///                       );
     /// @return success True if, after this call, both tokens are received (i.e., "EXECUTED"); false otherwise
     function handleV3AcrossMessage(
         address receivedToken,
@@ -112,11 +115,13 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             revert InsufficientReceivedAmount();
         }
 
-        // id, XYZAmount, WETHAmount, beneficiary
-        (, uint256 xyzAmount, uint256 wethAmount, address beneficiary) = abi.decode(
-            updatedMessage,
-            (uint256, uint256, uint256, address)
-        );
+        (
+            uint256 sourceChainId,
+            uint256 xyzAmount,
+            uint256 wethAmount,
+            uint256 minBptAmount,
+            address beneficiary
+        ) = _decodeBridgeMessage(updatedMessage);
 
         // Create a unique key for this updatedMessage
         bytes32 key = keccak256(updatedMessage);
@@ -133,27 +138,12 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         }
 
         // If both tokens are already received, we consider it "EXECUTED"
-        // and do not process further. But let's double-check to avoid overwriting anything.
         if (info.xyzReceived && info.wethReceived) {
-            return false; // It's already "EXECUTED"
+            revert AlreadyExecuted(key);
         }
 
-        // 2. Check amounts based on whether it's XYZ or WETH
-        if (receivedToken == XYZ) {
-            // Must match the XYZAmount
-            if (receivedAmount != info.xyzAmount) {
-                return false;
-            }
-            allocatedTokens[XYZ] += receivedAmount;
-            info.xyzReceived = true;
-        } else {
-            // Must match the WETHAmount
-            if (receivedAmount != info.wethAmount) {
-                return false;
-            }
-            allocatedTokens[WETH] += receivedAmount;
-            info.wethReceived = true;
-        }
+        // Check received token amount and update the state
+        _handleReceivedStakingToken(info, receivedToken, receivedAmount, key);
 
         // TODO: to overcome the issue with unsupported bridging of XYZ on Across
         // by default XYZ is received (as we lock it on src chain), only WETH bridge is required
@@ -163,56 +153,118 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         // this contract should have enough balance of XYZ
         require(XYZ.getBalance() >= xyzAmount, "Insufficient XYZ balance");
 
-        // 3. If both tokens are now received, we can consider it as EXECUTED
-        if (info.xyzReceived && info.wethReceived) {
-            allocatedTokens[XYZ] -= info.xyzAmount;
-            allocatedTokens[WETH] -= info.wethAmount;
-
-            XYZ.safeApprove(address(SE_XYZ), info.xyzAmount);
-            WETH.safeApprove(address(SE_XYZ), info.wethAmount);
-
-            ISeXYZ(SE_XYZ).depositXYZAndWeth(info.xyzAmount, info.wethAmount, 2, info.beneficiary, "");
-
-            return true; // EXECUTED
-        }
-
-        // Otherwise it's still PENDING
-        return true;
+        return _stake(info, sourceChainId, minBptAmount, updatedMessage);
     }
 
-    /*//////////////////////////////////////////////////////////////
-                                WITHDRAWAL
-    //////////////////////////////////////////////////////////////*/
+    /// @notice Internal function to decode bridge message passed to `handleV3AcrossMessage`
+    function _decodeBridgeMessage(
+        bytes memory message
+    )
+        internal
+        pure
+        returns (
+            uint256 sourceChainId,
+            uint256 xyzAmount,
+            uint256 wethAmount,
+            uint256 minBptAmount,
+            address beneficiary
+        )
+    {
+        // id, chain id, XYZAmount, WETHAmount, minBptAmount, beneficiary
+        (, sourceChainId, xyzAmount, wethAmount, minBptAmount, beneficiary) = abi.decode(
+            message,
+            (uint256, uint256, uint256, uint256, uint256, address)
+        );
+    }
 
-    /// @inheritdoc IBridgeStaking
-    function withdrawPendingFundsByBeneficiary(bytes calldata updatedMessage) external {
-        bytes32 key = keccak256(updatedMessage);
-        Staking storage info = stakingData[key];
+    /// @notice Internal function which handles received token
+    ///         Reverts on amount mismatch or if token was already received
+    /// @param info Staking data
+    /// @param receivedToken Token received from Across Pool
+    /// @param receivedToken Amount received from Across Pool
+    /// @param key Staking data storage key. Used for event emitting
+    function _handleReceivedStakingToken(
+        Staking storage info,
+        address receivedToken,
+        uint256 receivedAmount,
+        bytes32 key
+    ) internal {
+        // Check amounts based on whether it's XYZ or WETH
+        if (receivedToken == XYZ) {
+            // Must match the XYZAmount
+            if (receivedAmount != info.xyzAmount) {
+                revert AmountMismatch(key, XYZ, receivedAmount, info.xyzAmount);
+            }
 
-        // Make sure funds belong to msg.sender
-        if (info.beneficiary != msg.sender) {
-            revert UnauthorizedMsgSender();
+            // Check if XYZ has already been received
+            if (info.xyzReceived) {
+                revert TokensAlreadyReceived(key, XYZ);
+            }
+
+            allocatedTokens[XYZ] += receivedAmount;
+            info.xyzReceived = true;
+        } else {
+            // Must match the WETHAmount
+            if (receivedAmount != info.wethAmount) {
+                revert AmountMismatch(key, WETH, receivedAmount, info.wethAmount);
+            }
+
+            // Check if WETH has already been received
+            if (info.wethReceived) {
+                revert TokensAlreadyReceived(key, WETH);
+            }
+
+            allocatedTokens[WETH] += receivedAmount;
+            info.wethReceived = true;
+        }
+    }
+
+    /// @notice Internal function which tries to perform staking if both tokens are received
+    /// @param info Staking data
+    /// @param sourceChainId Source chain of the bridging
+    /// @param minBptAmount Minimum received BPT for staking
+    /// @param updatedMessage Message received with `handleAcrossMessage`
+    function _stake(
+        Staking storage info,
+        uint256 sourceChainId,
+        uint256 minBptAmount,
+        bytes calldata updatedMessage
+    ) internal returns (bool) {
+        if (!info.xyzReceived || !info.wethReceived) {
+            // Emit StakeBridgingPending
+            emit StakeBridgingPending(
+                info.beneficiary,
+                info.xyzAmount,
+                info.wethAmount,
+                info.wethReceived,
+                sourceChainId,
+                updatedMessage
+            );
+            return true;
         }
 
-        // Make sure staking has not been executed
-        if (info.xyzReceived && info.wethReceived) {
-            revert StakingAlreadyExecuted();
-        }
+        // 3. If both tokens are now received, proceed with staking
+        XYZ.safeApprove(address(SE_XYZ), info.xyzAmount);
+        WETH.safeApprove(address(SE_XYZ), info.wethAmount);
 
-        // If XYZ was received, transfer it out
-        if (info.xyzReceived) {
-            // Reset the flag so it won't be withdrawn again
-            info.xyzReceived = false;
+        // Stake tokens
+        try ISeXYZ(SE_XYZ).depositXYZAndWeth(info.xyzAmount, info.wethAmount, minBptAmount, info.beneficiary, "") {
             allocatedTokens[XYZ] -= info.xyzAmount;
-            XYZ.safeTransfer(info.beneficiary, info.xyzAmount);
-        }
-
-        // If WETH was received, transfer it out
-        if (info.wethReceived) {
-            // Reset the flag so it won't be withdrawn again
-            info.wethReceived = false;
             allocatedTokens[WETH] -= info.wethAmount;
-            WETH.safeTransfer(info.beneficiary, info.wethAmount);
+
+            emit StakeBridgingExecuted(
+                info.beneficiary,
+                info.xyzAmount,
+                info.wethAmount,
+                sourceChainId,
+                updatedMessage
+            );
+
+            return true;
+        } catch {
+            emit StakeBridgingFailed(info.beneficiary, info.xyzAmount, info.wethAmount, sourceChainId, updatedMessage);
+            _rescuePendingFunds(info, updatedMessage);
+            return false;
         }
     }
 
@@ -221,7 +273,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IBridgeStaking
-    function rescuePendingFunds(bytes calldata updatedMessage) external onlyOwner {
+    function rescuePendingFunds(bytes calldata updatedMessage) external {
         bytes32 key = keccak256(updatedMessage);
         Staking storage info = stakingData[key];
 
@@ -230,16 +282,30 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             revert StakingNotStarted();
         }
 
+        // Make sure msg.sender is either beneficiary or owner
+        if (info.beneficiary != msg.sender && owner() != msg.sender) {
+            revert UnauthorizedMsgSender();
+        }
+
         // Make sure staking has not been executed
         if (info.xyzReceived && info.wethReceived) {
             revert StakingAlreadyExecuted();
         }
 
+        return _rescuePendingFunds(info, updatedMessage);
+    }
+
+    /// @notice Internal version of rescuePendingFunds
+    /// @param updatedMessage The same message used in handleV3AcrossMessage
+    function _rescuePendingFunds(Staking storage info, bytes memory updatedMessage) internal {
         // If XYZ was received, transfer it to the beneficiary
         if (info.xyzReceived) {
             info.xyzReceived = false;
             allocatedTokens[XYZ] -= info.xyzAmount;
             XYZ.safeTransfer(info.beneficiary, info.xyzAmount);
+
+            // Emit `StakingFundsRescued` event
+            emit StakingFundsRescued(info.beneficiary, info.xyzAmount, false, updatedMessage);
         }
 
         // If WETH was received, transfer it to the beneficiary
@@ -247,6 +313,9 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
             info.wethReceived = false;
             allocatedTokens[WETH] -= info.wethAmount;
             WETH.safeTransfer(info.beneficiary, info.wethAmount);
+
+            // Emit `StakingFundsRescued` event
+            emit StakingFundsRescued(info.beneficiary, info.wethAmount, true, updatedMessage);
         }
     }
 
@@ -260,6 +329,8 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         }
         // Withdraw
         token.safeTransfer(to, unallocatedAmount);
+        // Emit `UnallocatedFundsWithdrawn` event
+        emit UnallocatedFundsWithdrawn(to, token, unallocatedAmount);
         // Return withdrawn amount
         return unallocatedAmount;
     }

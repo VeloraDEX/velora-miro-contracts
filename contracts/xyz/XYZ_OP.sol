@@ -20,7 +20,7 @@ contract XYZ_OP is OptimismMintableERC20, ERC20Permit {
     constructor(
         address _remoteToken,
         address _bridge
-    ) OptimismMintableERC20(_bridge, _remoteToken, "XYZToken", "XYZ", 18) ERC20Permit("XYZToken") {}
+    ) OptimismMintableERC20(_bridge, _remoteToken, "XYZToken", "XYZ") ERC20Permit("XYZToken") {}
 
     /// @notice Implementation of IERC165 interface detection
     /// @dev Combines interface support from both parent contracts
@@ -32,14 +32,5 @@ contract XYZ_OP is OptimismMintableERC20, ERC20Permit {
             _interfaceId == type(IERC20Permit).interfaceId ||
             _interfaceId == type(IERC165).interfaceId ||
             super.supportsInterface(_interfaceId);
-    }
-
-    /// @notice Resolves the inheritance conflict between ERC20 implementations
-    /// @dev Both OptimismMintableERC20 and ERC20Permit inherit from ERC20 and implement decimals(),
-    ///      so we must specify which implementation to use. We use OptimismMintableERC20's version
-    ///      to maintain the custom decimals value.
-    /// @inheritdoc OptimismMintableERC20
-    function decimals() public view override(OptimismMintableERC20, ERC20) returns (uint8) {
-        return super.decimals();
     }
 }

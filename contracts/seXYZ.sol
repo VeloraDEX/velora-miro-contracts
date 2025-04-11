@@ -11,7 +11,6 @@ import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
 import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
 import { IPermit2 } from "./interfaces/permit2/IPermit2.sol";
 import { IBalancerV3Router } from "./interfaces/IBalancerV3Router.sol";
-import { IWETH } from "./interfaces/IWETH.sol";
 
 // Libraries
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
@@ -36,7 +35,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
                              CONSTANTS
     //////////////////////////////////////////////////////////////*/
 
-    /// @notice Permit2 address
+    /// @notice Permit2 address - required by Balancer V3 Router
     IPermit2 public constant PERMIT2 = IPermit2(0x000000000022D473030F116dDEE9F6B43aC78BA3);
 
     /// @notice Staked token name
@@ -97,12 +96,9 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         bytes calldata xyzPermit
     ) external payable {
         XYZ.permit(xyzPermit);
-
         XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
 
-        // Wrap ETH to WETH
-        IWETH(WETH).deposit{ value: msg.value }();
-        uint256 bptAmount = _addLiquidity(xyzAmount, msg.value, minBptOut);
+        uint256 bptAmount = _addLiquidity(xyzAmount, msg.value, minBptOut, true); // wethIsEth = true since we're using ETH
 
         if (beneficiary == address(0)) {
             beneficiary = msg.sender;
@@ -124,7 +120,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
         WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
 
-        uint256 bptAmount = _addLiquidity(xyzAmount, wethAmount, minBptOut);
+        uint256 bptAmount = _addLiquidity(xyzAmount, wethAmount, minBptOut, false); // wethIsEth = false since we're using WETH
 
         if (beneficiary == address(0)) {
             beneficiary = msg.sender;
@@ -213,11 +209,13 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     /// @param xyzAmount XYZ token amount
     /// @param wethAmount WETH amount (already wrapped)
     /// @param minBptOut Minimum liquidity tokens to receive after joining
+    /// @param wethIsEth If true, wethAmount is in ETH and will be passed as msg.value
     /// @dev Token order in the pool depends on address comparison between WETH and XYZ
     function _addLiquidity(
         uint256 xyzAmount,
         uint256 wethAmount,
-        uint256 minBptOut
+        uint256 minBptOut,
+        bool wethIsEth
     ) internal returns (uint256 bptAmount) {
         // Determine token order based on addresses
         bool wethIsFirstToken = WETH < XYZ;
@@ -232,24 +230,31 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
             amounts[1] = wethAmount;
         }
 
-        // Approve tokens to Permit2
+        // Approve XYZ to Balancer V3 Router via Permit2
         XYZ.safeApprove(address(PERMIT2), xyzAmount);
         PERMIT2.approve(XYZ, BALANCER_V3_ROUTER, uint160(xyzAmount), type(uint48).max);
 
-        // Approve WETH to Permit2
-        WETH.safeApprove(address(PERMIT2), wethAmount);
-        PERMIT2.approve(WETH, BALANCER_V3_ROUTER, uint160(wethAmount), type(uint48).max);
+        if (wethIsEth) {
+            bptAmount = IBalancerV3Router(BALANCER_V3_ROUTER).addLiquidityUnbalanced{ value: wethAmount }(
+                BPT,
+                amounts,
+                minBptOut,
+                wethIsEth, // wethIsEth = true since we're using ETH
+                "" // userData
+            );
+        } else {
+            // Approve WETH to Balancer V3 Router via Permit2
+            WETH.safeApprove(address(PERMIT2), wethAmount);
+            PERMIT2.approve(WETH, BALANCER_V3_ROUTER, uint160(wethAmount), type(uint48).max);
 
-        // Call router
-        bptAmount = IBalancerV3Router(BALANCER_V3_ROUTER).addLiquidityUnbalanced(
-            BPT,
-            amounts,
-            minBptOut,
-            false, // wethIsEth = false since we're always using WETH
-            "" // userData
-        );
-
-        return bptAmount;
+            bptAmount = IBalancerV3Router(BALANCER_V3_ROUTER).addLiquidityUnbalanced(
+                BPT,
+                amounts,
+                minBptOut,
+                wethIsEth, // wethIsEth = false since we're using WETH
+                "" // userData
+            );
+        }
     }
 
     /// @notice Internal function to remove liquidity from 20WETH-80XYZ Pool during withdrawal

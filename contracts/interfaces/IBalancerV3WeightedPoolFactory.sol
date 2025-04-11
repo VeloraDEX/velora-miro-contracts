@@ -34,4 +34,4 @@ interface IBalancerV3WeightedPoolFactory {
         bool disableUnbalancedLiquidity,
         bytes32 salt
     ) external returns (address pool);
-} 
+}

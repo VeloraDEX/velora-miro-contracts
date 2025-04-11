@@ -19,66 +19,66 @@ interface IBalancerV3Vault {
                                 Add liquidity
 *******************************************************************************/
 
-enum AddLiquidityKind {
-    PROPORTIONAL,
-    UNBALANCED,
-    SINGLE_TOKEN_EXACT_OUT,
-    DONATION,
-    CUSTOM
-}
+    enum AddLiquidityKind {
+        PROPORTIONAL,
+        UNBALANCED,
+        SINGLE_TOKEN_EXACT_OUT,
+        DONATION,
+        CUSTOM
+    }
 
-/**
- * @notice Data for an add liquidity operation.
- * @param pool Address of the pool
- * @param to Address of user to mint to
- * @param maxAmountsIn Maximum amounts of input tokens
- * @param minBptAmountOut Minimum amount of output pool tokens
- * @param kind Add liquidity kind
- * @param userData Optional user data
- */
-struct AddLiquidityParams {
-    address pool;
-    address to;
-    uint256[] maxAmountsIn;
-    uint256 minBptAmountOut;
-    AddLiquidityKind kind;
-    bytes userData;
-}
+    /**
+     * @notice Data for an add liquidity operation.
+     * @param pool Address of the pool
+     * @param to Address of user to mint to
+     * @param maxAmountsIn Maximum amounts of input tokens
+     * @param minBptAmountOut Minimum amount of output pool tokens
+     * @param kind Add liquidity kind
+     * @param userData Optional user data
+     */
+    struct AddLiquidityParams {
+        address pool;
+        address to;
+        uint256[] maxAmountsIn;
+        uint256 minBptAmountOut;
+        AddLiquidityKind kind;
+        bytes userData;
+    }
 
-/*******************************************************************************
+    /*******************************************************************************
                                 Remove liquidity
 *******************************************************************************/
 
-enum RemoveLiquidityKind {
-    PROPORTIONAL,
-    SINGLE_TOKEN_EXACT_IN,
-    SINGLE_TOKEN_EXACT_OUT,
-    CUSTOM
-}
+    enum RemoveLiquidityKind {
+        PROPORTIONAL,
+        SINGLE_TOKEN_EXACT_IN,
+        SINGLE_TOKEN_EXACT_OUT,
+        CUSTOM
+    }
 
-/**
- * @notice Data for an remove liquidity operation.
- * @param pool Address of the pool
- * @param from Address of user to burn from
- * @param maxBptAmountIn Maximum amount of input pool tokens
- * @param minAmountsOut Minimum amounts of output tokens
- * @param kind Remove liquidity kind
- * @param userData Optional user data
- */
-struct RemoveLiquidityParams {
-    address pool;
-    address from;
-    uint256 maxBptAmountIn;
-    uint256[] minAmountsOut;
-    RemoveLiquidityKind kind;
-    bytes userData;
-}
+    /**
+     * @notice Data for an remove liquidity operation.
+     * @param pool Address of the pool
+     * @param from Address of user to burn from
+     * @param maxBptAmountIn Maximum amount of input pool tokens
+     * @param minAmountsOut Minimum amounts of output tokens
+     * @param kind Remove liquidity kind
+     * @param userData Optional user data
+     */
+    struct RemoveLiquidityParams {
+        address pool;
+        address from;
+        uint256 maxBptAmountIn;
+        uint256[] minAmountsOut;
+        RemoveLiquidityKind kind;
+        bytes userData;
+    }
 
     enum TokenType {
         STANDARD,
         WITH_RATE
     }
-    
+
     /**
      * @notice Encapsulate the data required for the Vault to support a token of the given type.
      * @dev For STANDARD tokens, the rate provider address must be 0, and paysYieldFees must be false. All WITH_RATE tokens
@@ -99,7 +99,7 @@ struct RemoveLiquidityParams {
         address rateProvider;
         bool paysYieldFees;
     }
-    
+
     /**
      * @notice This data structure is stored in `_poolTokenInfo`, a nested mapping from pool -> (token -> TokenInfo).
      * @dev Since the token is already the key of the nested mapping, it would be redundant (and an extra SLOAD) to store
@@ -119,7 +119,7 @@ struct RemoveLiquidityParams {
                             FUNCTIONS
     //////////////////////////////////////////////////////////////*/
 
-     /***************************************************************************
+    /***************************************************************************
                                    Add Liquidity
     ***************************************************************************/
 
@@ -155,4 +155,4 @@ struct RemoveLiquidityParams {
     function removeLiquidity(
         RemoveLiquidityParams memory params
     ) external returns (uint256 bptAmountIn, uint256[] memory amountsOut, bytes memory returnData);
-} 
+}

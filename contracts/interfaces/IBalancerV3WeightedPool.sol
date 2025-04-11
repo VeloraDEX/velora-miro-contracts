@@ -4,7 +4,6 @@ pragma solidity ^0.8.24;
 
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-
 /**
  * @notice Weighted Pool data that cannot change after deployment.
  * @param tokens Pool tokens, sorted in token registration order

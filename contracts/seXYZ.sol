@@ -99,9 +99,9 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         XYZ.permit(xyzPermit);
 
         XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
-        
+
         // Wrap ETH to WETH
-        IWETH(WETH).deposit{value: msg.value}();
+        IWETH(WETH).deposit{ value: msg.value }();
         uint256 bptAmount = _addLiquidity(xyzAmount, msg.value, minBptOut);
 
         if (beneficiary == address(0)) {
@@ -221,31 +221,31 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     ) internal returns (uint256 bptAmount) {
         // Determine token order based on addresses
         bool wethIsFirstToken = WETH < XYZ;
-        
+
         // Set up amounts array based on token order
         uint256[] memory amounts = new uint256[](2);
         if (wethIsFirstToken) {
-            amounts[0] = wethAmount;  
-            amounts[1] = xyzAmount;   
+            amounts[0] = wethAmount;
+            amounts[1] = xyzAmount;
         } else {
-            amounts[0] = xyzAmount;   
-            amounts[1] = wethAmount; 
+            amounts[0] = xyzAmount;
+            amounts[1] = wethAmount;
         }
 
         // Approve tokens to Permit2
         XYZ.safeApprove(address(PERMIT2), xyzAmount);
         PERMIT2.approve(XYZ, BALANCER_V3_ROUTER, uint160(xyzAmount), type(uint48).max);
-        
+
         // Approve WETH to Permit2
         WETH.safeApprove(address(PERMIT2), wethAmount);
         PERMIT2.approve(WETH, BALANCER_V3_ROUTER, uint160(wethAmount), type(uint48).max);
 
         // Call router
         bptAmount = IBalancerV3Router(BALANCER_V3_ROUTER).addLiquidityUnbalanced(
-            BPT, 
-            amounts, 
-            minBptOut, 
-            false,  // wethIsEth = false since we're always using WETH
+            BPT,
+            amounts,
+            minBptOut,
+            false, // wethIsEth = false since we're always using WETH
             "" // userData
         );
 
@@ -266,36 +266,36 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     ) internal returns (uint256 wethAmount, uint256 xyzAmount) {
         // Approve BPT directly to the Router
         BPT.safeApprove(BALANCER_V3_ROUTER, bptAmount);
-        
+
         // Determine token order based on addresses
         bool wethIsFirstToken = WETH < XYZ;
-        
+
         // Set up min amounts array based on token order
         uint256[] memory minAmountsOut = new uint256[](2);
         if (wethIsFirstToken) {
-            minAmountsOut[0] = minWethAmount;  // WETH first
-            minAmountsOut[1] = minXyzAmount;   // XYZ second
+            minAmountsOut[0] = minWethAmount; // WETH first
+            minAmountsOut[1] = minXyzAmount; // XYZ second
         } else {
-            minAmountsOut[0] = minXyzAmount;   // XYZ first
-            minAmountsOut[1] = minWethAmount;  // WETH second
+            minAmountsOut[0] = minXyzAmount; // XYZ first
+            minAmountsOut[1] = minWethAmount; // WETH second
         }
 
         // Call router to exit pool - let the router handle ETH conversion if needed
         uint256[] memory amountsOut = IBalancerV3Router(BALANCER_V3_ROUTER).removeLiquidityProportional(
-            BPT, 
-            bptAmount, 
-            minAmountsOut, 
-            wethIsEth,  // wethIsEth flag passed directly to the router
+            BPT,
+            bptAmount,
+            minAmountsOut,
+            wethIsEth, // wethIsEth flag passed directly to the router
             "" // userData
         );
 
         // Extract amounts based on token order
         if (wethIsFirstToken) {
-            wethAmount = amountsOut[0];  // WETH first
-            xyzAmount = amountsOut[1];   // XYZ second
+            wethAmount = amountsOut[0]; // WETH first
+            xyzAmount = amountsOut[1]; // XYZ second
         } else {
-            xyzAmount = amountsOut[0];   // XYZ first
-            wethAmount = amountsOut[1];  // WETH second
+            xyzAmount = amountsOut[0]; // XYZ first
+            wethAmount = amountsOut[1]; // WETH second
         }
 
         return (wethAmount, xyzAmount);

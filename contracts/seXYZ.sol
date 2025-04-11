@@ -9,8 +9,9 @@ import { Nonces } from "@openzeppelin/contracts/utils/Nonces.sol";
 
 // Interfaces
 import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
-import { IBalancerVault } from "./interfaces/IBalancerVault.sol";
-import { IWeightedPool } from "./interfaces/IWeightedPool.sol";
+import { IPermit2 } from "./interfaces/permit2/IPermit2.sol";
+import { IBalancerV3Router } from "./interfaces/IBalancerV3Router.sol";
+import { IWETH } from "./interfaces/IWETH.sol";
 
 // Libraries
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
@@ -21,6 +22,8 @@ import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
 /// @notice Staking token for Project Miro.
 ///         Utilizes `TimeLockedERC20` to lock `20WETH/80XYZ` liquidity tokens
 ///         and `ERC20Votes` for DAO voting capabilities.
+/// @dev Token order in the Balancer V3 pool depends on the address comparison
+///      between WETH and XYZ tokens
 contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     /*//////////////////////////////////////////////////////////////
                               LIBRARIES
@@ -33,14 +36,17 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
                              CONSTANTS
     //////////////////////////////////////////////////////////////*/
 
+    /// @notice Permit2 address
+    IPermit2 public constant PERMIT2 = IPermit2(0x000000000022D473030F116dDEE9F6B43aC78BA3);
+
     /// @notice Staked token name
     string private constant NAME = "Social Escrowed 20WETH-80XYZ BPT";
 
     /// @notice Staked token symbol
     string private constant SYMBOL = "seXYZ";
 
-    /// @notice Balancer Vault address
-    address public immutable BALANCER_VAULT;
+    /// @notice Balancer v3 router address
+    address public immutable BALANCER_V3_ROUTER;
 
     /// @notice XYZ token address
     address public immutable XYZ;
@@ -51,15 +57,6 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     /// @notice 20WETH-80XYZ BPT liquidity token address
     address public immutable BPT;
 
-    /// @notice 20WETH-80XYZ BPT liquidity pool id
-    bytes32 private immutable WETH20_XYZ80_POOL_ID;
-
-    /// @notice WeightedPool's ExitKind.EXACT_BPT_IN_FOR_TOKENS_OUT
-    uint256 private constant EXACT_BPT_IN_FOR_TOKENS_OUT = 1;
-
-    /// @notice WeightedPool's JoinKind.EXACT_TOKENS_IN_FOR_BPT_OUT
-    uint256 private constant EXACT_TOKENS_IN_FOR_BPT_OUT = 1;
-
     /*//////////////////////////////////////////////////////////////
                          CONSTRUCTOR
     //////////////////////////////////////////////////////////////*/
@@ -68,7 +65,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     /// @param timeLockDuration Lock duration for token deposits in seconds
     /// @param minTimeLockDuration Minimum lock duration for token deposits
     /// @param maxTimeLockDuration Maximum lock duration for token deposits
-    /// @param balancerVault Balancer Vault address
+    /// @param balancerRouter Balancer v3 router address
     /// @param xyz XYZ token address
     /// @param weth WETH token address
     /// @param admin Address to grant admin role to
@@ -77,16 +74,15 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         uint256 timeLockDuration,
         uint256 minTimeLockDuration,
         uint256 maxTimeLockDuration,
-        address balancerVault,
+        address balancerRouter,
         address xyz,
         address weth,
         address admin
     ) TimeLockedERC20(NAME, SYMBOL, asset, timeLockDuration, minTimeLockDuration, maxTimeLockDuration, admin) {
-        BALANCER_VAULT = balancerVault;
+        BALANCER_V3_ROUTER = balancerRouter;
         XYZ = xyz;
         WETH = weth;
         BPT = asset;
-        WETH20_XYZ80_POOL_ID = IWeightedPool(asset).getPoolId();
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -103,8 +99,10 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         XYZ.permit(xyzPermit);
 
         XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
-
-        uint256 bptAmount = _joinPool(xyzAmount, msg.value, minBptOut, false);
+        
+        // Wrap ETH to WETH
+        IWETH(WETH).deposit{value: msg.value}();
+        uint256 bptAmount = _addLiquidity(xyzAmount, msg.value, minBptOut);
 
         if (beneficiary == address(0)) {
             beneficiary = msg.sender;
@@ -126,7 +124,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
         WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
 
-        uint256 bptAmount = _joinPool(xyzAmount, wethAmount, minBptOut, true);
+        uint256 bptAmount = _addLiquidity(xyzAmount, wethAmount, minBptOut);
 
         if (beneficiary == address(0)) {
             beneficiary = msg.sender;
@@ -143,10 +141,10 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     function withdrawXYZAndEth(
         uint256 id,
         uint256 minXYZAmount,
-        uint256 minEthAmount
+        uint256 minWethAmount
     ) external returns (uint256 xyzAmount, uint256 ethAmount) {
         uint256 bptAmount = _withdraw(id);
-        (ethAmount, xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, false);
+        (ethAmount, xyzAmount) = _removeLiquidity(bptAmount, minXYZAmount, minWethAmount, true);
 
         XYZ.safeTransfer(msg.sender, xyzAmount);
         msg.sender.safeTransferETH(ethAmount);
@@ -156,10 +154,10 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     function withdrawXYZAndWeth(
         uint256 id,
         uint256 minXYZAmount,
-        uint256 minEthAmount
+        uint256 minWethAmount
     ) external returns (uint256 xyzAmount, uint256 wethAmount) {
         uint256 bptAmount = _withdraw(id);
-        (wethAmount, xyzAmount) = _exitPool(bptAmount, minXYZAmount, minEthAmount, true);
+        (wethAmount, xyzAmount) = _removeLiquidity(bptAmount, minXYZAmount, minWethAmount, false);
 
         XYZ.safeTransfer(msg.sender, xyzAmount);
         WETH.safeTransfer(msg.sender, wethAmount);
@@ -169,7 +167,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
     function withdrawXYZAndEthMulti(
         uint256[] calldata ids,
         uint256 minXyzAmount,
-        uint256 minEthAmount
+        uint256 minWethAmount
     ) external returns (uint256 xyzAmount, uint256 ethAmount) {
         uint256 bptAmount;
 
@@ -180,7 +178,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
             }
         }
 
-        (ethAmount, xyzAmount) = _exitPool(bptAmount, minXyzAmount, minEthAmount, false);
+        (ethAmount, xyzAmount) = _removeLiquidity(bptAmount, minXyzAmount, minWethAmount, true);
 
         XYZ.safeTransfer(msg.sender, xyzAmount);
         msg.sender.safeTransferETH(ethAmount);
@@ -201,7 +199,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
             }
         }
 
-        (wethAmount, xyzAmount) = _exitPool(bptAmount, minXyzAmount, minWethAmount, true);
+        (wethAmount, xyzAmount) = _removeLiquidity(bptAmount, minXyzAmount, minWethAmount, false);
 
         XYZ.safeTransfer(msg.sender, xyzAmount);
         WETH.safeTransfer(msg.sender, wethAmount);
@@ -211,101 +209,96 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
                           INTERNAL
     //////////////////////////////////////////////////////////////*/
 
-    /// @notice Internal function to join 20WETH-80XYZ Pool during deposits
+    /// @notice Internal function to add liquidity to 20WETH-80XYZ Pool during deposits
     /// @param xyzAmount XYZ token amount
-    /// @param ethAmount ETH/WETH amount
+    /// @param wethAmount WETH amount (already wrapped)
     /// @param minBptOut Minimum liquidity tokens to receive after joining
-    /// @param isWeth Indicates if deposit is with WETH or ETH
-    function _joinPool(
+    /// @dev Token order in the pool depends on address comparison between WETH and XYZ
+    function _addLiquidity(
         uint256 xyzAmount,
-        uint256 ethAmount,
-        uint256 minBptOut,
-        bool isWeth
+        uint256 wethAmount,
+        uint256 minBptOut
     ) internal returns (uint256 bptAmount) {
-        uint256[] memory amountsIn = new uint256[](2);
-        amountsIn[0] = ethAmount;
-        amountsIn[1] = xyzAmount;
-
-        address[] memory assets = new address[](2);
-        assets[0] = isWeth ? address(WETH) : address(0);
-        assets[1] = address(XYZ);
-
-        if (WETH > XYZ) {
-            // Balancer Pool Pair is reversed
-            (assets[0], assets[1]) = (assets[1], assets[0]);
-            (amountsIn[0], amountsIn[1]) = (amountsIn[1], amountsIn[0]);
-        }
-
-        bytes memory userDataEncoded = abi.encode(EXACT_TOKENS_IN_FOR_BPT_OUT, amountsIn, minBptOut);
-
-        IBalancerVault.JoinPoolRequest memory joinRequest = IBalancerVault.JoinPoolRequest({
-            assets: assets,
-            maxAmountsIn: amountsIn,
-            userData: userDataEncoded,
-            fromInternalBalance: false
-        });
-
-        uint256 bptBalanceBefore = BPT.getBalance();
-
-        XYZ.safeApprove(BALANCER_VAULT, xyzAmount);
-        if (isWeth) {
-            WETH.safeApprove(BALANCER_VAULT, ethAmount);
-            IBalancerVault(BALANCER_VAULT).joinPool(WETH20_XYZ80_POOL_ID, address(this), address(this), joinRequest);
+        // Determine token order based on addresses
+        bool wethIsFirstToken = WETH < XYZ;
+        
+        // Set up amounts array based on token order
+        uint256[] memory amounts = new uint256[](2);
+        if (wethIsFirstToken) {
+            amounts[0] = wethAmount;  
+            amounts[1] = xyzAmount;   
         } else {
-            IBalancerVault(BALANCER_VAULT).joinPool{ value: ethAmount }(
-                WETH20_XYZ80_POOL_ID,
-                address(this),
-                address(this),
-                joinRequest
-            );
+            amounts[0] = xyzAmount;   
+            amounts[1] = wethAmount; 
         }
 
-        bptAmount = BPT.getBalance() - bptBalanceBefore;
-    }
+        // Approve tokens to Permit2
+        XYZ.safeApprove(address(PERMIT2), xyzAmount);
+        PERMIT2.approve(XYZ, BALANCER_V3_ROUTER, uint160(xyzAmount), type(uint48).max);
+        
+        // Approve WETH to Permit2
+        WETH.safeApprove(address(PERMIT2), wethAmount);
+        PERMIT2.approve(WETH, BALANCER_V3_ROUTER, uint160(wethAmount), type(uint48).max);
 
-    /// @notice Internal function to exit 20WETH-80XYZ Pool during withdrawal
-    /// @param bptAmount Liquidity token amount to withdraw
-    /// @param minXyzAmount Minimum XYZ token amount to receive
-    /// @param minEthAmount Minimum ETH/WETH amount to receive
-    /// @param isWeth Indicates if withdrawal is with WETH or ETH
-    function _exitPool(
-        uint256 bptAmount,
-        uint256 minXyzAmount,
-        uint256 minEthAmount,
-        bool isWeth
-    ) internal returns (uint256 ethAmount, uint256 xyzAmount) {
-        uint256[] memory minAmountsOut = new uint256[](2);
-        minAmountsOut[0] = minEthAmount;
-        minAmountsOut[1] = minXyzAmount;
-
-        address[] memory assets = new address[](2);
-        assets[0] = isWeth ? address(WETH) : address(0);
-        assets[1] = address(XYZ);
-
-        if (WETH > XYZ) {
-            // Balancer Pool Pair is reversed
-            (assets[0], assets[1]) = (assets[1], assets[0]);
-            (minAmountsOut[0], minAmountsOut[1]) = (minAmountsOut[1], minAmountsOut[0]);
-        }
-
-        bytes memory userDataEncoded = abi.encode(EXACT_BPT_IN_FOR_TOKENS_OUT, bptAmount);
-
-        IBalancerVault.ExitPoolRequest memory exitRequest = IBalancerVault.ExitPoolRequest({
-            assets: assets,
-            minAmountsOut: minAmountsOut,
-            userData: userDataEncoded,
-            toInternalBalance: false
-        });
-
-        IBalancerVault(BALANCER_VAULT).exitPool(
-            WETH20_XYZ80_POOL_ID,
-            address(this),
-            payable(address(this)),
-            exitRequest
+        // Call router
+        bptAmount = IBalancerV3Router(BALANCER_V3_ROUTER).addLiquidityUnbalanced(
+            BPT, 
+            amounts, 
+            minBptOut, 
+            false,  // wethIsEth = false since we're always using WETH
+            "" // userData
         );
 
-        xyzAmount = XYZ.balanceOf(address(this));
-        ethAmount = isWeth ? WETH.balanceOf(address(this)) : address(this).balance;
+        return bptAmount;
+    }
+
+    /// @notice Internal function to remove liquidity from 20WETH-80XYZ Pool during withdrawal
+    /// @param bptAmount Liquidity token amount to withdraw
+    /// @param minXyzAmount Minimum XYZ token amount to receive
+    /// @param minWethAmount Minimum WETH amount to receive
+    /// @param wethIsEth Flag indicating if WETH should be converted to ETH by the router
+    /// @dev Token order in the pool depends on address comparison between WETH and XYZ
+    function _removeLiquidity(
+        uint256 bptAmount,
+        uint256 minXyzAmount,
+        uint256 minWethAmount,
+        bool wethIsEth
+    ) internal returns (uint256 wethAmount, uint256 xyzAmount) {
+        // Approve BPT directly to the Router
+        BPT.safeApprove(BALANCER_V3_ROUTER, bptAmount);
+        
+        // Determine token order based on addresses
+        bool wethIsFirstToken = WETH < XYZ;
+        
+        // Set up min amounts array based on token order
+        uint256[] memory minAmountsOut = new uint256[](2);
+        if (wethIsFirstToken) {
+            minAmountsOut[0] = minWethAmount;  // WETH first
+            minAmountsOut[1] = minXyzAmount;   // XYZ second
+        } else {
+            minAmountsOut[0] = minXyzAmount;   // XYZ first
+            minAmountsOut[1] = minWethAmount;  // WETH second
+        }
+
+        // Call router to exit pool - let the router handle ETH conversion if needed
+        uint256[] memory amountsOut = IBalancerV3Router(BALANCER_V3_ROUTER).removeLiquidityProportional(
+            BPT, 
+            bptAmount, 
+            minAmountsOut, 
+            wethIsEth,  // wethIsEth flag passed directly to the router
+            "" // userData
+        );
+
+        // Extract amounts based on token order
+        if (wethIsFirstToken) {
+            wethAmount = amountsOut[0];  // WETH first
+            xyzAmount = amountsOut[1];   // XYZ second
+        } else {
+            xyzAmount = amountsOut[0];   // XYZ first
+            wethAmount = amountsOut[1];  // WETH second
+        }
+
+        return (wethAmount, xyzAmount);
     }
 
     /*//////////////////////////////////////////////////////////////

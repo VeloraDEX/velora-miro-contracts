@@ -5,7 +5,7 @@ import { IBalancerV3WeightedPoolFactory__factory } from '../typechain-types';
 import { AddressLike, BigNumberish, BytesLike, MaxInt256 } from 'ethers';
 
 describe('BridgeStaking', function () {
-  this.timeout(180000); // add extra time since creating balancer v3 pools is taking longer
+  this.timeout(240000); // add extra time since creating balancer v3 pools is taking longer
   
   // all addresses constants should be lowercased
   const XYZToMint = 1_000_000n * 10n ** 18n;

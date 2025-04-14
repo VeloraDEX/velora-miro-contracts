@@ -232,7 +232,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
 
         // Approve XYZ to Balancer V3 Router via Permit2
         XYZ.safeApprove(address(PERMIT2), xyzAmount);
-        PERMIT2.approve(XYZ, BALANCER_V3_ROUTER, uint160(xyzAmount), type(uint48).max);
+        PERMIT2.approve(XYZ, BALANCER_V3_ROUTER, uint160(xyzAmount), uint48(block.timestamp));
 
         if (wethIsEth) {
             bptAmount = IBalancerV3Router(BALANCER_V3_ROUTER).addLiquidityUnbalanced{ value: wethAmount }(
@@ -245,7 +245,7 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
         } else {
             // Approve WETH to Balancer V3 Router via Permit2
             WETH.safeApprove(address(PERMIT2), wethAmount);
-            PERMIT2.approve(WETH, BALANCER_V3_ROUTER, uint160(wethAmount), type(uint48).max);
+            PERMIT2.approve(WETH, BALANCER_V3_ROUTER, uint160(wethAmount), uint48(block.timestamp));
 
             bptAmount = IBalancerV3Router(BALANCER_V3_ROUTER).addLiquidityUnbalanced(
                 BPT,

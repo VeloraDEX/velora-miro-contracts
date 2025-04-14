@@ -63,7 +63,7 @@ module.exports = {
       accounts: [process.env.PK],
       gasPrice: 0.1 * 1e9,
       loggingEnabled: true,
-      deploy: ['deploy_test_flow'],
+      deploy: ['deploy_vlr'],
     },
   },
   contractSizer: {

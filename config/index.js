@@ -1,9 +1,9 @@
 const mainnet = require("./mainnet.json");
 const goerli = require("./goerli.json");
-const optimismTest = require("./optimism_test.json");
-const baseTest = require("./base_test.json");
+const optimism = require("./optimism.json");
+const base = require("./base.json");
 
-const configs = { "1": mainnet, "31337": mainnet, "5": goerli, 10: optimismTest, 8453: baseTest };
+const configs = { "1": mainnet, "31337": mainnet, "5": goerli, 10: optimism, 8453: base };
 
 const getConfig = (network)=>{
     return configs[network];

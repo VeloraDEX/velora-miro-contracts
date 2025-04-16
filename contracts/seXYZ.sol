@@ -302,8 +302,6 @@ contract SeXYZ is ISeXYZ, ERC20Votes, TimeLockedERC20 {
             xyzAmount = amountsOut[0]; // XYZ first
             wethAmount = amountsOut[1]; // WETH second
         }
-
-        return (wethAmount, xyzAmount);
     }
 
     /*//////////////////////////////////////////////////////////////

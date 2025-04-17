@@ -297,52 +297,6 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         emit StakeBridgingInitiated(beneficiary, xyzAmount, wethAmount, destChainId, message);
     }
 
-    /// @inheritdoc IMiroMigrator
-    function stakeXYZAndBridge(
-        uint256 xyzAmount,
-        uint256 wethAmount,
-        uint256 destChainId,
-        address beneficiary,
-        BridgeData calldata xyzBridgeData,
-        BridgeData calldata wethBridgeData,
-        bytes calldata permitData
-    ) external payable {
-        // Make sure destination chain is supported
-        if (bridgeConfigs[destChainId].destChainId == 0) {
-            revert InvalidDestinationChainId();
-        }
-
-        if (beneficiary == address(0)) {
-            beneficiary = msg.sender;
-        }
-
-        XYZ.permit(permitData);
-        XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
-
-        if (msg.value > 0) {
-            if (msg.value != wethAmount) {
-                revert InsufficientMsgValue();
-            }
-            WETH.deposit();
-        } else {
-            WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
-        }
-
-        // Create the message hash
-        // TODO: using block.timestamp instead of requestWithdrawId, check if it is a valid solution
-        bytes memory message = abi.encode(
-            block.timestamp,
-            xyzAmount - xyzBridgeData.relayerFee,
-            wethAmount - wethBridgeData.relayerFee,
-            beneficiary
-        );
-
-        // bridge XYZ
-        _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);
-        // bridge WETH
-        _bridgeAcross(wethAmount, true, destChainId, wethBridgeData, message);
-    }
-
     /*//////////////////////////////////////////////////////////////
                                 RECLAIM
     //////////////////////////////////////////////////////////////*/

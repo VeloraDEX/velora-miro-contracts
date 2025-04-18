@@ -1,8 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config(); // Store environment-specific variable from '.env' to process.env
-process.env.PK =
-  '43f3dc984b4b604f01c5392dad17da0d09b0f284a0a00ee276387c6bf159a33d';
 // console.log(process.env)
 
 require('@nomiclabs/hardhat-web3');

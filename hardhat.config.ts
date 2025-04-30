@@ -20,6 +20,7 @@ const config: HardhatUserConfig = {
     hardhat: {
       forking: {
         url: process.env.MAINNET_RPC!,
+        blockNumber: 22245967,
       },
     },
     tenderly: {

@@ -1,21 +1,24 @@
 import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers';
 import { expect } from 'chai';
 import { ethers } from 'hardhat';
-import { IWeightedPoolFactoryV4__factory as IWeightedPoolFactoryV4 } from '../typechain-types';
+import { IBalancerV3WeightedPoolFactory__factory } from '../typechain-types';
 import { AddressLike, BigNumberish, BytesLike, MaxInt256 } from 'ethers';
 
 describe('BridgeStaking', function () {
+  this.timeout(240000); // add extra time since creating balancer v3 pools is taking longer
+  
   // all addresses constants should be lowercased
   const XYZToMint = 1_000_000n * 10n ** 18n;
   const wethAddress = '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2';
-  const weightedPoolFactoryAddress =
-    '0x897888115ada5773e02aa29f775430bfb5f34c51';
+  const weightedPoolFactoryAddress = '0x201efd508c8DfE9DE1a13c2452863A78CB2a86Cc';
+  const routerAddress = '0xAE563E3f8219521950555F5962419C8919758Ea2';
+  const permit2Address = '0x000000000022D473030F116dDEE9F6B43aC78BA3';
 
   const timeLockDuration = 28 * 24 * 60 * 60; // 28 days
   const minTimeLockDuration = 24 * 60 * 60;
   const maxTimeLockDuration = timeLockDuration * 2;
 
-  const balancerVaultAddress = '0xba12222222228d8ba445958a75a0704d566bf2c8';
+  const balancerVaultAddress = '0xbA1333333333a1BA1108E8412f11850A5C319bA9';
   const xyzToDeposit = 100n * 10n ** 18n;
   const ethToDeposit = (100n * 10n ** 18n) / 4n;
 
@@ -40,80 +43,105 @@ describe('BridgeStaking', function () {
       deployAndMintXYZFixture,
     );
     const weth = await ethers.getContractAt('WETH', wethAddress);
+    const router = await ethers.getContractAt('IBalancerV3Router', routerAddress);
+    const permit2 = await ethers.getContractAt('IPermit2', permit2Address);
 
-    const weightedPoolFactory = IWeightedPoolFactoryV4.connect(
+    const weightedPoolFactory = IBalancerV3WeightedPoolFactory__factory.connect(
       weightedPoolFactoryAddress,
     ).connect(xyzDao);
 
     const xyzAddress = (await xyz.getAddress()).toLowerCase();
+    const [token0, token1] = xyzAddress < wethAddress.toLowerCase() 
+      ? [xyzAddress, wethAddress] 
+      : [wethAddress, xyzAddress];
+    const tokens = [token0, token1];
+    
+    const weights = tokens[0] === xyzAddress
+      ? [800000000000000000n, 200000000000000000n]
+      : [200000000000000000n, 800000000000000000n];
 
-    const weights =
-      wethAddress > xyzAddress
-        ? [800000000000000000n, 200000000000000000n]
-        : [200000000000000000n, 800000000000000000n];
+    const poolParams = {
+      name: '20WETH/80XYZ',
+      symbol: '20WETH/80XYZ',
+      tokenConfigs: tokens.map(token => ({
+        token,
+        tokenType: 0,
+        rateProvider: ethers.ZeroAddress,
+        paysYieldFees: false
+      })),
+      normalizedWeights: weights,
+      roleAccounts: {
+        pauseManager: xyzDao.address,
+        swapFeeManager: xyzDao.address,
+        poolCreator: ethers.ZeroAddress
+      },
+      swapFeePercentage: 10000000000000000n,
+      poolHooksContract: ethers.ZeroAddress,
+      enableDonation: false,
+      disableUnbalancedLiquidity: false,
+      salt: ethers.id('20WETH/80XYZ')
+    };
 
-    const tokens =
-      wethAddress > xyzAddress
-        ? [xyzAddress, wethAddress]
-        : [wethAddress, xyzAddress];
-
-    const weightedPoolCreationParams: [
-      string,
-      string,
-      AddressLike[],
-      BigNumberish[],
-      AddressLike[],
-      BigNumberish,
-      AddressLike,
-      BytesLike,
-    ] = [
-      '20WETH/80XYZ',
-      '20WETH/80XYZ',
-      tokens,
-      weights,
-      [
-        '0x0000000000000000000000000000000000000000',
-        '0x0000000000000000000000000000000000000000',
-      ],
-      1000000000000000n,
-      balancerVaultAddress,
-      ethers.id('20WETH/80XYZ' + Date.now().toString()),
-    ];
-    // Get created pool address
     const weightedPoolAddress = await weightedPoolFactory.create.staticCall(
-      ...weightedPoolCreationParams,
+      poolParams.name,
+      poolParams.symbol,
+      poolParams.tokenConfigs,
+      poolParams.normalizedWeights,
+      poolParams.roleAccounts,
+      poolParams.swapFeePercentage,
+      poolParams.poolHooksContract,
+      poolParams.enableDonation,
+      poolParams.disableUnbalancedLiquidity,
+      poolParams.salt
     );
-    // Create the pool
-    await weightedPoolFactory.create(...weightedPoolCreationParams);
-    // Connect address to factory
+
+    await weightedPoolFactory.create(
+      poolParams.name,
+      poolParams.symbol,
+      poolParams.tokenConfigs,
+      poolParams.normalizedWeights,
+      poolParams.roleAccounts,
+      poolParams.swapFeePercentage,
+      poolParams.poolHooksContract,
+      poolParams.enableDonation,
+      poolParams.disableUnbalancedLiquidity,
+      poolParams.salt
+    );
+
     const weightedPool = await ethers.getContractAt(
-      'IWeightedPool',
-      weightedPoolAddress,
+      'IBalancerV3WeightedPool',
+      weightedPoolAddress
     );
-    // Initialize pool
-    const balancerVault = await ethers.getContractAt(
-      'IBalancerVault',
-      balancerVaultAddress,
+
+    await xyz.connect(xyzDao).approve(permit2Address, xyzToDeposit);
+    await permit2.connect(xyzDao).approve(
+      xyzAddress,
+      routerAddress,
+      xyzToDeposit,
+      2n ** 48n - 1n
     );
-    const poolId = await weightedPool.getPoolId.staticCall();
+
     await weth.connect(xyzDao).deposit({ value: ethToDeposit });
-    await xyz.connect(xyzDao).approve(balancerVaultAddress, xyzToDeposit);
-    await weth.connect(xyzDao).approve(balancerVaultAddress, ethToDeposit);
-    const amounts =
-      wethAddress > xyzAddress
-        ? [xyzToDeposit, ethToDeposit]
-        : [ethToDeposit, xyzToDeposit];
-    await balancerVault
-      .connect(xyzDao)
-      .joinPool(poolId, xyzDao.address, xyzDao.address, {
-        assets: tokens,
-        maxAmountsIn: amounts,
-        userData: ethers.AbiCoder.defaultAbiCoder().encode(
-          ['uint8', 'uint256[]', 'uint256'],
-          [0, amounts, 1],
-        ),
-        fromInternalBalance: false,
-      });
+    await weth.connect(xyzDao).approve(permit2Address, ethToDeposit);
+    await permit2.connect(xyzDao).approve(
+      wethAddress,
+      routerAddress,
+      ethToDeposit,
+      2n ** 48n - 1n
+    );
+
+    const amounts = tokens[0] === xyzAddress
+      ? [xyzToDeposit, ethToDeposit]
+      : [ethToDeposit, xyzToDeposit];
+
+    await router.connect(xyzDao).initialize(
+      weightedPoolAddress,
+      tokens,
+      amounts,
+      0,
+      false,
+      "0x"
+    );
 
     return { owner, xyz, weth, xyzDao, weightedPool, user };
   }
@@ -122,7 +150,7 @@ describe('BridgeStaking', function () {
     const {
       xyz,
       weth,
-      xyzDao: spokePool, // to be able to call across handler
+      xyzDao: spokePool,
       weightedPool: bpt,
       user,
       owner,
@@ -133,7 +161,7 @@ describe('BridgeStaking', function () {
       timeLockDuration,
       minTimeLockDuration,
       maxTimeLockDuration,
-      balancerVaultAddress,
+      routerAddress,
       await xyz.getAddress(),
       wethAddress,
       owner,
@@ -154,8 +182,8 @@ describe('BridgeStaking', function () {
     } = await loadFixture(deploySeXYZFixture);
 
     const bridgeStaking = await ethers.deployContract('BridgeStaking', [
-      spokePool,
-      seXYZ,
+      spokePool.address,
+      await seXYZ.getAddress()
     ]);
 
     return {

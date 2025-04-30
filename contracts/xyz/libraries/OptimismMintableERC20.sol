@@ -23,7 +23,7 @@ import { ISemver } from "@eth-optimism/contracts-bedrock/src/universal/ISemver.s
  *    to ensure proper resolution when importing from node_modules.
  *
  * 3. Changed the supportsInterface() function visibility from 'external' to 'public' to enable
- *    proper inheritance and overriding in derived contracts. This allows the XYZ_OP contract to
+ *    proper inheritance and overriding in derived contracts. This allows the VLR_OP contract to
  *    extend interface support while still calling the parent implementation via super.
  */
 contract OptimismMintableERC20 is IOptimismMintableERC20, ILegacyMintableERC20, ERC20, ISemver {

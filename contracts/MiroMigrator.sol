@@ -8,7 +8,7 @@ import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 // Interfaces
 import { IMiroMigrator } from "./interfaces/IMiroMigrator.sol";
 import { IAcrossSpokePool } from "./interfaces/IAcrossSpokePool.sol";
-import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
+import { ISeVLR } from "./interfaces/ISeVLR.sol";
 import { ISePSP2 } from "./interfaces/ISePSP2.sol";
 
 // Libraries
@@ -36,8 +36,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /// @notice PSP token address
     address public immutable PSP;
 
-    /// @notice XYZ token address
-    address public immutable XYZ;
+    /// @notice VLR token address
+    address public immutable VLR;
 
     /// @notice WETH token address
     address public immutable WETH;
@@ -45,8 +45,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /// @notice Address to send burned tokens to
     address private constant BURN_ADDR = 0x000000000000000000000000000000000000dEaD;
 
-    /// @notice seXYZ staked token address
-    address public immutable SE_XYZ;
+    /// @notice seVLR staked token address
+    address public immutable SE_VLR;
 
     /// @notice sePSP1 staked token address
     address public immutable SE_PSP1;
@@ -67,22 +67,22 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     /// @param _bridgeConfigs Configuration for destination chain ids for cross-chain bridging
     /// @param sePSP1 sePSP1 staked token address
     /// @param sePSP2 sePSP2 staked token address
-    /// @param seXYZ seXYZ staked token address
+    /// @param seVLR seVLR staked token address
     /// @param spokePool Across protocol's Spoke Pool address
     constructor(
         BridgeConfig[] memory _bridgeConfigs,
         address sePSP1,
         address sePSP2,
-        address seXYZ,
+        address seVLR,
         IAcrossSpokePool spokePool
     ) Ownable(msg.sender) {
         SE_PSP1 = sePSP1;
         SE_PSP2 = sePSP2;
-        SE_XYZ = seXYZ;
+        SE_VLR = seVLR;
 
         PSP = ISePSP2(SE_PSP2).PSP();
-        XYZ = ISeXYZ(SE_XYZ).XYZ();
-        WETH = ISeXYZ(SE_XYZ).WETH();
+        VLR = ISeVLR(SE_VLR).VLR();
+        WETH = ISeVLR(SE_VLR).WETH();
 
         SPOKE_POOL = spokePool;
 
@@ -91,8 +91,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         }
 
         // pre-approve
-        XYZ.safeApprove(address(SE_XYZ), type(uint256).max);
-        WETH.safeApprove(address(SE_XYZ), type(uint256).max);
+        VLR.safeApprove(address(SE_VLR), type(uint256).max);
+        WETH.safeApprove(address(SE_VLR), type(uint256).max);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -100,27 +100,27 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IMiroMigrator
-    function migratePSPtoXYZ(uint256 pspAmount, bytes calldata permitData) external whenNotPaused {
+    function migratePSPtoVLR(uint256 pspAmount, bytes calldata permitData) external whenNotPaused {
         PSP.permit(permitData);
 
         PSP.safeTransferFrom(msg.sender, BURN_ADDR, pspAmount);
-        XYZ.safeTransfer(msg.sender, pspAmount);
+        VLR.safeTransfer(msg.sender, pspAmount);
 
         emit Migrated(msg.sender, pspAmount);
     }
 
     /// @inheritdoc IMiroMigrator
-    function migrateSePSP1toXYZ(uint256 sePSP1Amount, bytes calldata permitData) external whenNotPaused {
+    function migrateSePSP1toVLR(uint256 sePSP1Amount, bytes calldata permitData) external whenNotPaused {
         SE_PSP1.permit(permitData);
 
         SE_PSP1.safeTransferFrom(msg.sender, BURN_ADDR, sePSP1Amount);
-        XYZ.safeTransfer(msg.sender, sePSP1Amount);
+        VLR.safeTransfer(msg.sender, sePSP1Amount);
 
         emit Migrated(msg.sender, sePSP1Amount);
     }
 
     /// @inheritdoc IMiroMigrator
-    function migratePSPtoSeXYZ(
+    function migratePSPtoSeVLR(
         uint256 pspAmount,
         uint256 wethAmount,
         uint256 minBptOut,
@@ -134,17 +134,17 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             if (msg.value != wethAmount) {
                 revert InsufficientMsgValue();
             }
-            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(pspAmount, minBptOut, msg.sender, "");
+            ISeVLR(SE_VLR).depositVLRAndEth{ value: msg.value }(pspAmount, minBptOut, msg.sender, "");
         } else {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
-            ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
+            ISeVLR(SE_VLR).depositVLRAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
         }
 
         emit Migrated(msg.sender, pspAmount);
     }
 
     /// @inheritdoc IMiroMigrator
-    function migrateSePSP1toSeXYZ(
+    function migrateSePSP1toSeVLR(
         uint256 sePSP1Amount,
         uint256 wethAmount,
         uint256 minBptOut,
@@ -158,17 +158,17 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             if (msg.value != wethAmount) {
                 revert InsufficientMsgValue();
             }
-            ISeXYZ(SE_XYZ).depositXYZAndEth{ value: msg.value }(sePSP1Amount, minBptOut, msg.sender, "");
+            ISeVLR(SE_VLR).depositVLRAndEth{ value: msg.value }(sePSP1Amount, minBptOut, msg.sender, "");
         } else {
             WETH.safeTransferFrom(msg.sender, address(this), wethAmount);
-            ISeXYZ(SE_XYZ).depositXYZAndWeth(sePSP1Amount, wethAmount, minBptOut, msg.sender, "");
+            ISeVLR(SE_VLR).depositVLRAndWeth(sePSP1Amount, wethAmount, minBptOut, msg.sender, "");
         }
 
         emit Migrated(msg.sender, sePSP1Amount);
     }
 
     /// @inheritdoc IMiroMigrator
-    function migrateSePSP2toSeXYZ(
+    function migrateSePSP2toSeVLR(
         uint256 sePSP2Amount,
         uint256 minPspAmount,
         uint256 minWethAmount,
@@ -183,8 +183,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         // Burn PSP
         PSP.safeTransfer(BURN_ADDR, pspAmount);
 
-        // Deposit XYZ + WETH -> seXYZ with msg.sender as beneficiary, PSP to XYZ is 1:1
-        ISeXYZ(SE_XYZ).depositXYZAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
+        // Deposit VLR + WETH -> seVLR with msg.sender as beneficiary, PSP to VLR is 1:1
+        ISeVLR(SE_VLR).depositVLRAndWeth(pspAmount, wethAmount, minBptOut, msg.sender, "");
 
         emit Migrated(msg.sender, pspAmount);
     }
@@ -194,13 +194,13 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IMiroMigrator
-    function bridgeXYZAndStake(
-        uint256 xyzAmount,
+    function bridgeVLRAndStake(
+        uint256 vlrAmount,
         uint256 wethAmount,
         uint256 destChainId,
         uint256 minDestBptAmount,
         address beneficiary,
-        BridgeData calldata xyzBridgeData,
+        BridgeData calldata vlrBridgeData,
         BridgeData calldata wethBridgeData,
         bytes calldata permitData
     ) external payable whenNotPaused {
@@ -213,8 +213,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
             beneficiary = msg.sender;
         }
 
-        XYZ.permit(permitData);
-        XYZ.safeTransferFrom(msg.sender, address(this), xyzAmount);
+        VLR.permit(permitData);
+        VLR.safeTransferFrom(msg.sender, address(this), vlrAmount);
 
         if (msg.value > 0) {
             if (msg.value != wethAmount) {
@@ -226,34 +226,34 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         }
 
         // Get ID for the bridge message
-        uint256 id = ISeXYZ(SE_XYZ).useNextId(beneficiary);
+        uint256 id = ISeVLR(SE_VLR).useNextId(beneficiary);
 
         // Encode the message
         bytes memory message = _encodeBridgeMessage(
             id,
-            xyzAmount - xyzBridgeData.relayerFee,
+            vlrAmount - vlrBridgeData.relayerFee,
             wethAmount - wethBridgeData.relayerFee,
             minDestBptAmount,
             beneficiary
         );
 
-        // Bridge XYZ
-        _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);
+        // Bridge VLR
+        _bridgeAcross(vlrAmount, false, destChainId, vlrBridgeData, message);
         // Bridge WETH
         _bridgeAcross(wethAmount, true, destChainId, wethBridgeData, message);
 
-        emit StakeBridgingInitiated(beneficiary, xyzAmount, wethAmount, destChainId, message);
+        emit StakeBridgingInitiated(beneficiary, vlrAmount, wethAmount, destChainId, message);
     }
 
     /// @inheritdoc IMiroMigrator
-    function migrateSePSP2toSeXYZAndBridge(
+    function migrateSePSP2toSeVLRAndBridge(
         uint256 sePSP2Amount,
         uint256 minPspAmount,
         uint256 minWethAmount,
         uint256 destChainId,
         uint256 minDestBptAmount,
         address beneficiary,
-        BridgeData calldata xyzBridgeData,
+        BridgeData calldata vlrBridgeData,
         BridgeData calldata wethBridgeData,
         bytes calldata permitData
     ) external whenNotPaused {
@@ -268,32 +268,32 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
         SE_PSP2.permit(permitData);
 
-        (uint256 xyzAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount, minPspAmount, minWethAmount);
+        (uint256 vlrAmount, uint256 wethAmount) = _unstakeSePSP2(sePSP2Amount, minPspAmount, minWethAmount);
 
         // Get ID for the bridge message
-        uint256 id = ISeXYZ(SE_XYZ).useNextId(beneficiary);
+        uint256 id = ISeVLR(SE_VLR).useNextId(beneficiary);
 
         // Burn PSP
-        PSP.safeTransfer(BURN_ADDR, xyzAmount);
+        PSP.safeTransfer(BURN_ADDR, vlrAmount);
 
         // Emit Migrated event
-        emit Migrated(beneficiary, xyzAmount);
+        emit Migrated(beneficiary, vlrAmount);
 
         // Encode the message
         bytes memory message = _encodeBridgeMessage(
             id,
-            xyzAmount - xyzBridgeData.relayerFee,
+            vlrAmount - vlrBridgeData.relayerFee,
             wethAmount - wethBridgeData.relayerFee,
             minDestBptAmount,
             beneficiary
         );
 
-        // Bridge XYZ
-        _bridgeAcross(xyzAmount, false, destChainId, xyzBridgeData, message);
+        // Bridge VLR
+        _bridgeAcross(vlrAmount, false, destChainId, vlrBridgeData, message);
         // Bridge WETH
         _bridgeAcross(wethAmount, true, destChainId, wethBridgeData, message);
 
-        emit StakeBridgingInitiated(beneficiary, xyzAmount, wethAmount, destChainId, message);
+        emit StakeBridgingInitiated(beneficiary, vlrAmount, wethAmount, destChainId, message);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -301,8 +301,8 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IMiroMigrator
-    function reClaimXYZ(address to) external onlyOwner {
-        XYZ.safeTransfer(to, XYZ.getBalance());
+    function reClaimVLR(address to) external onlyOwner {
+        VLR.safeTransfer(to, VLR.getBalance());
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -358,24 +358,24 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
 
     /// @notice Internal function to encode bridge staking message
     /// @param id Staking ID
-    /// @param xyzAmount Amount of XYZ to bridge and stake
+    /// @param vlrAmount Amount of VLR to bridge and stake
     /// @param wethAmount Amount of WETH to bridge and stake
     /// @param minDestBptAmount Minimum amount of BPT token on dest chain to receive
     /// @param beneficiary Staking beneficiary
     /// @return message Encoded data for BridgeStaking contract, including chain ID
     function _encodeBridgeMessage(
         uint256 id,
-        uint256 xyzAmount,
+        uint256 vlrAmount,
         uint256 wethAmount,
         uint256 minDestBptAmount,
         address beneficiary
     ) internal view returns (bytes memory message) {
-        return abi.encode(id, block.chainid, xyzAmount, wethAmount, minDestBptAmount, beneficiary);
+        return abi.encode(id, block.chainid, vlrAmount, wethAmount, minDestBptAmount, beneficiary);
     }
 
     /// @notice Internal function to deposit funds to Across Spoke Pool during cross-chain bridging
     /// @param amount Token amount to deposit
-    /// @param isWeth Indicates if deposited token is WETH or XYZ
+    /// @param isWeth Indicates if deposited token is WETH or VLR
     /// @param destChainId Destination chain id for the deposit
     /// @param bridgeData Struct containing data for performing cross-chain bridging
     /// @param message Encoded data for BridgeStaking contract
@@ -389,14 +389,14 @@ contract MiroMigrator is IMiroMigrator, Ownable, Pausable {
         if (isWeth) {
             WETH.safeApprove(address(SPOKE_POOL), amount);
         } else {
-            XYZ.safeApprove(address(SPOKE_POOL), amount);
+            VLR.safeApprove(address(SPOKE_POOL), amount);
         }
 
         SPOKE_POOL.depositV3(
             msg.sender,
             bridgeConfigs[destChainId].bridgeStaking,
-            isWeth ? address(WETH) : address(XYZ),
-            isWeth ? bridgeConfigs[destChainId].weth : bridgeConfigs[destChainId].xyz,
+            isWeth ? address(WETH) : address(VLR),
+            isWeth ? bridgeConfigs[destChainId].weth : bridgeConfigs[destChainId].vlr,
             amount,
             amount - bridgeData.relayerFee,
             destChainId,

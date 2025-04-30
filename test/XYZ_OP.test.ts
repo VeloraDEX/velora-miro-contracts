@@ -5,33 +5,33 @@ import {
 } from '@nomicfoundation/hardhat-toolbox/network-helpers';
 import { expect } from 'chai';
 import { ethers } from 'hardhat';
-import { XYZ_OP } from '../typechain-types';
+import { VLR_OP } from '../typechain-types';
 import { ZeroAddress } from 'ethers';
 
-describe('XYZ_OP Token', function () {
+describe('VLR_OP Token', function () {
   // Constants for testing
   const TEST_AMOUNT = 1000n * 10n ** 18n; // 1000 tokens for testing
   const SUPERCHAIN_TOKEN_BRIDGE = '0x4200000000000000000000000000000000000028';
 
-  // Fixture to deploy XYZ_OP token
-  async function deployXYZ_OPFixture() {
+  // Fixture to deploy VLR_OP token
+  async function deployVLR_OPFixture() {
     const [deployer, otherAccount] = await ethers.getSigners();
 
     // Deploy a mock ERC20 token to serve as the remote token
-    const MockERC20Factory = await ethers.getContractFactory('XYZ');
+    const MockERC20Factory = await ethers.getContractFactory('VLR');
     const remoteToken = await MockERC20Factory.deploy(deployer.address);
 
     // Use the deployer address as a mock bridge for testing
     const mockBridge = deployer.address;
 
-    const XYZ_OPFactory = await ethers.getContractFactory('XYZ_OP');
-    const xyz_op = await XYZ_OPFactory.deploy(
+    const VLR_OPFactory = await ethers.getContractFactory('VLR_OP');
+    const vlr_op = await VLR_OPFactory.deploy(
       remoteToken.getAddress(),
       mockBridge,
     );
 
     return {
-      xyz_op,
+      vlr_op,
       remoteToken,
       mockBridge,
       deployer,
@@ -41,24 +41,24 @@ describe('XYZ_OP Token', function () {
 
   describe('Deployment', function () {
     it('Should deploy with correct token details', async function () {
-      const { xyz_op, remoteToken, mockBridge } =
-        await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op, remoteToken, mockBridge } =
+        await loadFixture(deployVLR_OPFixture);
 
       // Verify token details
-      expect(await xyz_op.name()).to.equal('XYZToken');
-      expect(await xyz_op.symbol()).to.equal('XYZ');
-      expect(await xyz_op.decimals()).to.equal(18);
+      expect(await vlr_op.name()).to.equal('Velora');
+      expect(await vlr_op.symbol()).to.equal('VLR');
+      expect(await vlr_op.decimals()).to.equal(18);
 
       // Verify remote token and bridge settings
-      expect(await xyz_op.REMOTE_TOKEN()).to.equal(
+      expect(await vlr_op.REMOTE_TOKEN()).to.equal(
         await remoteToken.getAddress(),
       );
-      expect(await xyz_op.BRIDGE()).to.equal(mockBridge);
+      expect(await vlr_op.BRIDGE()).to.equal(mockBridge);
     });
 
     it('Should have the correct version', async function () {
-      const { xyz_op } = await loadFixture(deployXYZ_OPFixture);
-      expect(await xyz_op.version()).to.equal('1.3.0');
+      const { vlr_op } = await loadFixture(deployVLR_OPFixture);
+      expect(await vlr_op.version()).to.equal('1.3.0');
     });
   });
 
@@ -71,21 +71,21 @@ describe('XYZ_OP Token', function () {
     const ILegacyMintableERC20_ID = '0x1d1d8b63';
 
     it('Should support IERC165, IERC20, and ERC20Permit interfaces', async function () {
-      const { xyz_op } = await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op } = await loadFixture(deployVLR_OPFixture);
 
-      expect(await xyz_op.supportsInterface(IERC20_ID)).to.be.true;
-      expect(await xyz_op.supportsInterface(IERC165_ID)).to.be.true;
-      expect(await xyz_op.supportsInterface(IERC20Permit_ID)).to.be.true;
-      expect(await xyz_op.supportsInterface(ILegacyMintableERC20_ID)).to.be
+      expect(await vlr_op.supportsInterface(IERC20_ID)).to.be.true;
+      expect(await vlr_op.supportsInterface(IERC165_ID)).to.be.true;
+      expect(await vlr_op.supportsInterface(IERC20Permit_ID)).to.be.true;
+      expect(await vlr_op.supportsInterface(ILegacyMintableERC20_ID)).to.be
         .true;
-      expect(await xyz_op.supportsInterface(IOptimismMintableERC20_ID)).to.be
+      expect(await vlr_op.supportsInterface(IOptimismMintableERC20_ID)).to.be
         .true;
     });
 
     it('Should support IOptimismMintableERC20 interface', async function () {
-      const { xyz_op } = await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op } = await loadFixture(deployVLR_OPFixture);
 
-      expect(await xyz_op.supportsInterface(IOptimismMintableERC20_ID)).to.be
+      expect(await vlr_op.supportsInterface(IOptimismMintableERC20_ID)).to.be
         .true;
     });
   });
@@ -93,21 +93,21 @@ describe('XYZ_OP Token', function () {
   // New test suite for ERC20Permit functionality
   describe('ERC20Permit Functionality', function () {
     it('Should allow approvals via permit', async function () {
-      const { xyz_op, deployer, otherAccount } =
-        await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op, deployer, otherAccount } =
+        await loadFixture(deployVLR_OPFixture);
 
       const value = ethers.parseEther('10');
       const deadline = ethers.MaxUint256;
 
       // Get the current nonce for the owner
-      const nonce = await xyz_op.nonces(deployer);
+      const nonce = await vlr_op.nonces(deployer);
 
       // Get domain separator
       const domain = {
-        name: await xyz_op.name(),
+        name: await vlr_op.name(),
         version: '1',
         chainId: (await ethers.provider.getNetwork()).chainId,
-        verifyingContract: await xyz_op.getAddress(),
+        verifyingContract: await vlr_op.getAddress(),
       };
 
       // Define the permit type
@@ -138,11 +138,11 @@ describe('XYZ_OP Token', function () {
 
       // Before permit, allowance should be 0
       expect(
-        await xyz_op.allowance(deployer.address, otherAccount.address),
+        await vlr_op.allowance(deployer.address, otherAccount.address),
       ).to.equal(0);
 
       // Execute the permit function
-      await xyz_op.permit(
+      await vlr_op.permit(
         deployer.address,
         otherAccount.address,
         value,
@@ -154,16 +154,16 @@ describe('XYZ_OP Token', function () {
 
       // After permit, allowance should be set to the value
       expect(
-        await xyz_op.allowance(deployer.address, otherAccount.address),
+        await vlr_op.allowance(deployer.address, otherAccount.address),
       ).to.equal(value);
 
       // Nonce should be incremented
-      expect(await xyz_op.nonces(deployer)).to.equal(nonce + 1n);
+      expect(await vlr_op.nonces(deployer)).to.equal(nonce + 1n);
     });
 
     it('Should revert permit with invalid signature', async function () {
-      const { xyz_op, deployer, otherAccount } =
-        await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op, deployer, otherAccount } =
+        await loadFixture(deployVLR_OPFixture);
 
       const value = ethers.parseEther('10');
       const deadline = ethers.MaxUint256;
@@ -175,7 +175,7 @@ describe('XYZ_OP Token', function () {
 
       // Try to execute permit with invalid signature
       await expect(
-        xyz_op.permit(
+        vlr_op.permit(
           deployer.address,
           otherAccount.address,
           value,
@@ -188,8 +188,8 @@ describe('XYZ_OP Token', function () {
     });
 
     it('Should revert permit after deadline', async function () {
-      const { xyz_op, deployer, otherAccount } =
-        await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op, deployer, otherAccount } =
+        await loadFixture(deployVLR_OPFixture);
 
       const value = ethers.parseEther('10');
       // Use a deadline in the past (block.timestamp - 1 day)
@@ -197,14 +197,14 @@ describe('XYZ_OP Token', function () {
       const pastDeadline = currentTimestamp - 86400; // 1 day in the past
 
       // Get the current nonce for the owner
-      const nonce = await xyz_op.nonces(deployer);
+      const nonce = await vlr_op.nonces(deployer);
 
       // Get domain separator
       const domain = {
-        name: await xyz_op.name(),
+        name: await vlr_op.name(),
         version: '1',
         chainId: (await ethers.provider.getNetwork()).chainId,
-        verifyingContract: await xyz_op.getAddress(),
+        verifyingContract: await vlr_op.getAddress(),
       };
 
       // Define the permit type
@@ -235,7 +235,7 @@ describe('XYZ_OP Token', function () {
 
       // Execute the permit function - should fail due to expired deadline
       await expect(
-        xyz_op.permit(
+        vlr_op.permit(
           deployer.address,
           otherAccount.address,
           value,
@@ -244,62 +244,62 @@ describe('XYZ_OP Token', function () {
           sig.r,
           sig.s,
         ),
-      ).to.be.revertedWithCustomError(xyz_op, 'ERC2612ExpiredSignature');
+      ).to.be.revertedWithCustomError(vlr_op, 'ERC2612ExpiredSignature');
     });
   });
 
   describe('Minting and Burning (Bridge Functions)', function () {
     it('Should allow minting by the bridge', async function () {
-      const { xyz_op, deployer, otherAccount } =
-        await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op, deployer, otherAccount } =
+        await loadFixture(deployVLR_OPFixture);
 
       // Mint tokens to otherAccount
-      await xyz_op.mint(otherAccount.address, TEST_AMOUNT);
+      await vlr_op.mint(otherAccount.address, TEST_AMOUNT);
 
       // Check balance
-      expect(await xyz_op.balanceOf(otherAccount.address)).to.equal(
+      expect(await vlr_op.balanceOf(otherAccount.address)).to.equal(
         TEST_AMOUNT,
       );
     });
 
     it('Should revert minting if not called by the bridge', async function () {
-      const { xyz_op, otherAccount } = await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op, otherAccount } = await loadFixture(deployVLR_OPFixture);
 
       // Try to mint tokens as non-bridge account
       await expect(
-        xyz_op.connect(otherAccount).mint(otherAccount.address, TEST_AMOUNT),
+        vlr_op.connect(otherAccount).mint(otherAccount.address, TEST_AMOUNT),
       ).to.be.revertedWith(
         'OptimismMintableERC20: only bridge can mint and burn',
       );
     });
 
     it('Should allow burning by the bridge', async function () {
-      const { xyz_op, deployer, otherAccount } =
-        await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op, deployer, otherAccount } =
+        await loadFixture(deployVLR_OPFixture);
 
       // First mint tokens to otherAccount
-      await xyz_op.mint(otherAccount.address, TEST_AMOUNT);
+      await vlr_op.mint(otherAccount.address, TEST_AMOUNT);
 
       // Approve the bridge (deployer) to burn tokens
-      await xyz_op.connect(otherAccount).approve(deployer.address, TEST_AMOUNT);
+      await vlr_op.connect(otherAccount).approve(deployer.address, TEST_AMOUNT);
 
       // Burn tokens
-      await xyz_op.burn(otherAccount.address, TEST_AMOUNT);
+      await vlr_op.burn(otherAccount.address, TEST_AMOUNT);
 
       // Check balance
-      expect(await xyz_op.balanceOf(otherAccount.address)).to.equal(0);
+      expect(await vlr_op.balanceOf(otherAccount.address)).to.equal(0);
     });
 
     it('Should revert burning if not called by the bridge', async function () {
-      const { xyz_op, deployer, otherAccount } =
-        await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op, deployer, otherAccount } =
+        await loadFixture(deployVLR_OPFixture);
 
       // First mint tokens to otherAccount
-      await xyz_op.mint(otherAccount.address, TEST_AMOUNT);
+      await vlr_op.mint(otherAccount.address, TEST_AMOUNT);
 
       // Try to burn tokens as non-bridge account
       await expect(
-        xyz_op.connect(otherAccount).burn(otherAccount.address, TEST_AMOUNT),
+        vlr_op.connect(otherAccount).burn(otherAccount.address, TEST_AMOUNT),
       ).to.be.revertedWith(
         'OptimismMintableERC20: only bridge can mint and burn',
       );
@@ -308,46 +308,46 @@ describe('XYZ_OP Token', function () {
 
   describe('Function Override Resolution', function () {
     it('Should properly resolve the allowance function override', async function () {
-      const { xyz_op, deployer, otherAccount } =
-        await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op, deployer, otherAccount } =
+        await loadFixture(deployVLR_OPFixture);
 
       // Set an allowance
       const allowanceAmount = 500n * 10n ** 18n;
-      await xyz_op.approve(otherAccount.address, allowanceAmount);
+      await vlr_op.approve(otherAccount.address, allowanceAmount);
 
       // Check the allowance is correctly set
       expect(
-        await xyz_op.allowance(deployer.address, otherAccount.address),
+        await vlr_op.allowance(deployer.address, otherAccount.address),
       ).to.equal(allowanceAmount);
 
       // Update the allowance
       const newAllowance = 300n * 10n ** 18n;
-      await xyz_op.approve(otherAccount.address, newAllowance);
+      await vlr_op.approve(otherAccount.address, newAllowance);
 
       // Check the allowance is correctly updated
       expect(
-        await xyz_op.allowance(deployer.address, otherAccount.address),
+        await vlr_op.allowance(deployer.address, otherAccount.address),
       ).to.equal(newAllowance);
     });
 
     it('Should properly resolve the decimals function override', async function () {
-      const { xyz_op } = await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op } = await loadFixture(deployVLR_OPFixture);
 
       // Check decimals matches the constructor parameter (18)
-      expect(await xyz_op.decimals()).to.equal(18);
+      expect(await vlr_op.decimals()).to.equal(18);
 
       // Check balances are scaled correctly with decimals
       const mintAmount = 1n * 10n ** 18n; // 1 token with 18 decimals
-      await xyz_op.mint(xyz_op.BRIDGE(), mintAmount);
+      await vlr_op.mint(vlr_op.BRIDGE(), mintAmount);
 
       // Verify the balance is stored with correct decimal scaling
-      expect(await xyz_op.balanceOf(xyz_op.BRIDGE())).to.equal(mintAmount);
+      expect(await vlr_op.balanceOf(vlr_op.BRIDGE())).to.equal(mintAmount);
     });
 
     it('Should properly resolve the version function override', async function () {
-      const { xyz_op } = await loadFixture(deployXYZ_OPFixture);
+      const { vlr_op } = await loadFixture(deployVLR_OPFixture);
 
-      expect(await xyz_op.version()).to.equal('1.3.0');
+      expect(await vlr_op.version()).to.equal('1.3.0');
     });
   });
 });

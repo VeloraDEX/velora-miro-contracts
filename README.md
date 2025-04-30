@@ -13,26 +13,26 @@ Has 2 roles:
 - `MIGRATOR` - addresses with this role are allowed to bypass time lock
 - `DEFAULT_ADMIN_ROLE` - admin role. Can change time lock parameters and grand roles to others
 
-### seXYZ (Placeholder Name)
+### seVLR (Placeholder Name)
 
 Project Miro staking contract.
 
-Utilizes `TimeLockedERC20` to lock `20WETH/80XYZ` liquidity tokens and `ERC20Votes` for DAO voting capabilities.
+Utilizes `TimeLockedERC20` to lock `20WETH/80VLR` liquidity tokens and `ERC20Votes` for DAO voting capabilities.
 
 ### MiroMigrator
 
-Migrator contract, allows users to migrate their stakes from previous versions to `seXYZ`.
+Migrator contract, allows users to migrate their stakes from previous versions to `seVLR`.
 
 Supports following migration routes:
-- `PSP` -> `XYZ`
-- `sePSP1` -> `XYZ`
-- `sePSP2` -> `seXYZ`
-- `PSP` + `(W)ETH` -> `seXYZ`
-- `sePSP1` + `(W)ETH` -> `seXYZ`
+- `PSP` -> `VLR`
+- `sePSP1` -> `VLR`
+- `sePSP2` -> `seVLR`
+- `PSP` + `(W)ETH` -> `seVLR`
+- `sePSP1` + `(W)ETH` -> `seVLR`
 
 Also supports following cross-chain migrations using `Across` protocol:
-- `seXYZ` -> `seXYZ`
-- `sePSP2` -> `seXYZ`
+- `seVLR` -> `seVLR`
+- `sePSP2` -> `seVLR`
 
 ### BridgeStaking
 

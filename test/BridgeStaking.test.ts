@@ -8,7 +8,7 @@ describe('BridgeStaking', function () {
   this.timeout(240000); // add extra time since creating balancer v3 pools is taking longer
   
   // all addresses constants should be lowercased
-  const XYZToMint = 1_000_000n * 10n ** 18n;
+  const VLRToMint = 1_000_000n * 10n ** 18n;
   const wethAddress = '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2';
   const weightedPoolFactoryAddress = '0x201efd508c8DfE9DE1a13c2452863A78CB2a86Cc';
   const routerAddress = '0xAE563E3f8219521950555F5962419C8919758Ea2';
@@ -19,28 +19,28 @@ describe('BridgeStaking', function () {
   const maxTimeLockDuration = timeLockDuration * 2;
 
   const balancerVaultAddress = '0xbA1333333333a1BA1108E8412f11850A5C319bA9';
-  const xyzToDeposit = 100n * 10n ** 18n;
+  const vlrToDeposit = 100n * 10n ** 18n;
   const ethToDeposit = (100n * 10n ** 18n) / 4n;
 
   const minBptAmount = 1n;
 
-  async function deployAndMintXYZFixture() {
-    const [owner, xyzDao, user] = await ethers.getSigners();
+  async function deployAndMintVLRFixture() {
+    const [owner, vlrDao, user] = await ethers.getSigners();
     // Deploy and mint
-    const xyz = await ethers.deployContract('MintableERC20', [
-      'XYZ Token',
-      'XYZ',
+    const vlr = await ethers.deployContract('MintableERC20', [
+      'VLR Token',
+      'VLR',
     ]);
-    await xyz.mint(xyzDao.address, XYZToMint);
+    await vlr.mint(vlrDao.address, VLRToMint);
     // Make sure mint went through
-    expect(XYZToMint).to.equal(await xyz.balanceOf(xyzDao));
+    expect(VLRToMint).to.equal(await vlr.balanceOf(vlrDao));
 
-    return { owner, xyz, xyzDao, user };
+    return { owner, vlr, vlrDao, user };
   }
 
-  async function deployXyzWethBalancerPool() {
-    const { owner, xyz, xyzDao, user } = await loadFixture(
-      deployAndMintXYZFixture,
+  async function deployVlrWethBalancerPool() {
+    const { owner, vlr, vlrDao, user } = await loadFixture(
+      deployAndMintVLRFixture,
     );
     const weth = await ethers.getContractAt('WETH', wethAddress);
     const router = await ethers.getContractAt('IBalancerV3Router', routerAddress);
@@ -48,21 +48,21 @@ describe('BridgeStaking', function () {
 
     const weightedPoolFactory = IBalancerV3WeightedPoolFactory__factory.connect(
       weightedPoolFactoryAddress,
-    ).connect(xyzDao);
+    ).connect(vlrDao);
 
-    const xyzAddress = (await xyz.getAddress()).toLowerCase();
-    const [token0, token1] = xyzAddress < wethAddress.toLowerCase() 
-      ? [xyzAddress, wethAddress] 
-      : [wethAddress, xyzAddress];
+    const vlrAddress = (await vlr.getAddress()).toLowerCase();
+    const [token0, token1] = vlrAddress < wethAddress.toLowerCase() 
+      ? [vlrAddress, wethAddress] 
+      : [wethAddress, vlrAddress];
     const tokens = [token0, token1];
     
-    const weights = tokens[0] === xyzAddress
+    const weights = tokens[0] === vlrAddress
       ? [800000000000000000n, 200000000000000000n]
       : [200000000000000000n, 800000000000000000n];
 
     const poolParams = {
-      name: '20WETH/80XYZ',
-      symbol: '20WETH/80XYZ',
+      name: '20WETH/80VLR',
+      symbol: '20WETH/80VLR',
       tokenConfigs: tokens.map(token => ({
         token,
         tokenType: 0,
@@ -71,15 +71,15 @@ describe('BridgeStaking', function () {
       })),
       normalizedWeights: weights,
       roleAccounts: {
-        pauseManager: xyzDao.address,
-        swapFeeManager: xyzDao.address,
+        pauseManager: vlrDao.address,
+        swapFeeManager: vlrDao.address,
         poolCreator: ethers.ZeroAddress
       },
       swapFeePercentage: 10000000000000000n,
       poolHooksContract: ethers.ZeroAddress,
       enableDonation: false,
       disableUnbalancedLiquidity: false,
-      salt: ethers.id('20WETH/80XYZ')
+      salt: ethers.id('20WETH/80VLR')
     };
 
     const weightedPoolAddress = await weightedPoolFactory.create.staticCall(
@@ -113,28 +113,28 @@ describe('BridgeStaking', function () {
       weightedPoolAddress
     );
 
-    await xyz.connect(xyzDao).approve(permit2Address, xyzToDeposit);
-    await permit2.connect(xyzDao).approve(
-      xyzAddress,
+    await vlr.connect(vlrDao).approve(permit2Address, vlrToDeposit);
+    await permit2.connect(vlrDao).approve(
+      vlrAddress,
       routerAddress,
-      xyzToDeposit,
+      vlrToDeposit,
       2n ** 48n - 1n
     );
 
-    await weth.connect(xyzDao).deposit({ value: ethToDeposit });
-    await weth.connect(xyzDao).approve(permit2Address, ethToDeposit);
-    await permit2.connect(xyzDao).approve(
+    await weth.connect(vlrDao).deposit({ value: ethToDeposit });
+    await weth.connect(vlrDao).approve(permit2Address, ethToDeposit);
+    await permit2.connect(vlrDao).approve(
       wethAddress,
       routerAddress,
       ethToDeposit,
       2n ** 48n - 1n
     );
 
-    const amounts = tokens[0] === xyzAddress
-      ? [xyzToDeposit, ethToDeposit]
-      : [ethToDeposit, xyzToDeposit];
+    const amounts = tokens[0] === vlrAddress
+      ? [vlrToDeposit, ethToDeposit]
+      : [ethToDeposit, vlrToDeposit];
 
-    await router.connect(xyzDao).initialize(
+    await router.connect(vlrDao).initialize(
       weightedPoolAddress,
       tokens,
       amounts,
@@ -143,53 +143,53 @@ describe('BridgeStaking', function () {
       "0x"
     );
 
-    return { owner, xyz, weth, xyzDao, weightedPool, user };
+    return { owner, vlr, weth, vlrDao, weightedPool, user };
   }
 
-  async function deploySeXYZFixture() {
+  async function deploySeVLRFixture() {
     const {
-      xyz,
+      vlr,
       weth,
-      xyzDao: spokePool,
+      vlrDao: spokePool,
       weightedPool: bpt,
       user,
       owner,
-    } = await loadFixture(deployXyzWethBalancerPool);
+    } = await loadFixture(deployVlrWethBalancerPool);
 
-    const seXYZ = await ethers.deployContract('SeXYZ', [
+    const seVLR = await ethers.deployContract('SeVLR', [
       bpt,
       timeLockDuration,
       minTimeLockDuration,
       maxTimeLockDuration,
       routerAddress,
-      await xyz.getAddress(),
+      await vlr.getAddress(),
       wethAddress,
       owner,
     ]);
 
-    return { seXYZ, weth, xyz, spokePool, bpt, user, owner };
+    return { seVLR, weth, vlr, spokePool, bpt, user, owner };
   }
 
   async function deployBridgeStakingFixture() {
     const {
-      seXYZ,
+      seVLR,
       weth,
-      xyz,
+      vlr,
       spokePool,
       bpt,
       user: beneficiary,
       owner,
-    } = await loadFixture(deploySeXYZFixture);
+    } = await loadFixture(deploySeVLRFixture);
 
     const bridgeStaking = await ethers.deployContract('BridgeStaking', [
       spokePool.address,
-      await seXYZ.getAddress()
+      await seVLR.getAddress()
     ]);
 
     return {
       bridgeStaking,
-      seXYZ,
-      xyz,
+      seVLR,
+      vlr,
       weth,
       spokePool,
       bpt,
@@ -200,7 +200,7 @@ describe('BridgeStaking', function () {
 
   describe('Deployment', function () {
     it('Should set the right params', async function () {
-      const { bridgeStaking, seXYZ, xyz, spokePool } = await loadFixture(
+      const { bridgeStaking, seVLR, vlr, spokePool } = await loadFixture(
         deployBridgeStakingFixture,
       );
 
@@ -208,17 +208,17 @@ describe('BridgeStaking', function () {
         wethAddress,
         'WETH mismatch',
       );
-      expect((await bridgeStaking.XYZ()).toLowerCase()).to.equal(
-        (await xyz.getAddress()).toLowerCase(),
-        'XYZ mismatch',
+      expect((await bridgeStaking.VLR()).toLowerCase()).to.equal(
+        (await vlr.getAddress()).toLowerCase(),
+        'VLR mismatch',
       );
       expect((await bridgeStaking.SPOKE_POOL()).toLowerCase()).to.equal(
         (await spokePool.getAddress()).toLowerCase(),
         'SPOKE_POOL mismatch',
       );
-      expect((await bridgeStaking.SE_XYZ()).toLowerCase()).to.equal(
-        (await seXYZ.getAddress()).toLowerCase(),
-        'SE_XYZ mismatch',
+      expect((await bridgeStaking.SE_VLR()).toLowerCase()).to.equal(
+        (await seVLR.getAddress()).toLowerCase(),
+        'SE_VLR mismatch',
       );
     });
   });
@@ -226,16 +226,16 @@ describe('BridgeStaking', function () {
   describe('Staking', function () {
     describe('handleV3AcrossMessage', function () {
       it('should stake with correct messages', async () => {
-        const { bridgeStaking, seXYZ, xyz, weth, spokePool, beneficiary } =
+        const { bridgeStaking, seVLR, vlr, weth, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
 
-        const stakeBalanceBefore = await seXYZ.balanceOf(beneficiary);
+        const stakeBalanceBefore = await seVLR.balanceOf(beneficiary);
 
-        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount,
           beneficiary: beneficiary.address,
@@ -246,20 +246,20 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
 
-        // Send xyz and call handler
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        // Send vlr and call handler
+        await vlr.connect(spokePool).transfer(bridgeStaking, vlrToDeposit);
         await bridgeStaking
           .connect(spokePool)
           .handleV3AcrossMessage(
-            xyz,
-            xyzToDeposit,
+            vlr,
+            vlrToDeposit,
             ethers.ZeroAddress,
             encodedMessage,
           );
@@ -277,23 +277,23 @@ describe('BridgeStaking', function () {
           );
 
         // Check balance
-        const stakeBalanceAfter = await seXYZ.balanceOf(beneficiary);
+        const stakeBalanceAfter = await seVLR.balanceOf(beneficiary);
 
         expect(stakeBalanceAfter).to.be.gt(stakeBalanceBefore);
       });
 
       it('should return funds to beneficiary in case stake failed', async () => {
-        const { bridgeStaking, xyz, weth, spokePool, beneficiary } =
+        const { bridgeStaking, vlr, weth, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
 
-        const xyzBalanceBefore = await xyz.balanceOf(beneficiary);
+        const vlrBalanceBefore = await vlr.balanceOf(beneficiary);
         const wethBalanceBefore = await weth.balanceOf(beneficiary);
 
-        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 1,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount: MaxInt256,
           beneficiary: beneficiary.address,
@@ -304,20 +304,20 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
 
-        // Send xyz and call handler
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        // Send vlr and call handler
+        await vlr.connect(spokePool).transfer(bridgeStaking, vlrToDeposit);
         await bridgeStaking
           .connect(spokePool)
           .handleV3AcrossMessage(
-            xyz,
-            xyzToDeposit,
+            vlr,
+            vlrToDeposit,
             ethers.ZeroAddress,
             encodedMessage,
           );
@@ -335,22 +335,22 @@ describe('BridgeStaking', function () {
           );
 
         // Check balance
-        const xyzBalanceAfter = await xyz.balanceOf(beneficiary);
+        const vlrBalanceAfter = await vlr.balanceOf(beneficiary);
         const wethBalanceAfter = await weth.balanceOf(beneficiary);
 
-        expect(xyzBalanceAfter - xyzBalanceBefore).to.be.eq(xyzToDeposit);
+        expect(vlrBalanceAfter - vlrBalanceBefore).to.be.eq(vlrToDeposit);
         expect(wethBalanceAfter - wethBalanceBefore).to.be.eq(ethToDeposit);
       });
 
       it('should revert with AlreadyExecuted if stake already executed', async () => {
-        const { bridgeStaking, xyz, weth, spokePool, beneficiary } =
+        const { bridgeStaking, vlr, weth, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
 
-        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount,
           beneficiary: beneficiary.address,
@@ -361,7 +361,7 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
@@ -369,12 +369,12 @@ describe('BridgeStaking', function () {
         );
 
         // Execute stake with 2 handler calls
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        await vlr.connect(spokePool).transfer(bridgeStaking, vlrToDeposit);
         await bridgeStaking
           .connect(spokePool)
           .handleV3AcrossMessage(
-            xyz,
-            xyzToDeposit,
+            vlr,
+            vlrToDeposit,
             ethers.ZeroAddress,
             encodedMessage,
           );
@@ -411,14 +411,14 @@ describe('BridgeStaking', function () {
       });
 
       it('should revert with AmountMismatch if received amount does not match encoded amount', async () => {
-        const { bridgeStaking, xyz, weth, spokePool, beneficiary } =
+        const { bridgeStaking, vlr, weth, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
 
-        // id, XYZAmount, WETHAmount, beneficiary
+        // id, VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount,
           beneficiary: beneficiary.address,
@@ -429,7 +429,7 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
@@ -438,29 +438,29 @@ describe('BridgeStaking', function () {
 
         // Calculate key for error assertion
         const key = ethers.keccak256(encodedMessage);
-        const incorrectXyzAmount = xyzToDeposit - 1n; // less than encoded in message
+        const incorrectVlrAmount = vlrToDeposit - 1n; // less than encoded in message
         const incorrectWethAmount = ethToDeposit - 1n; // less than encoded in message
 
-        // Test with correct XYZ amount (should pass)
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
-        const resultWithCorrectXyzAmount = await bridgeStaking
+        // Test with correct VLR amount (should pass)
+        await vlr.connect(spokePool).transfer(bridgeStaking, vlrToDeposit);
+        const resultWithCorrectVlrAmount = await bridgeStaking
           .connect(spokePool)
           .handleV3AcrossMessage.staticCall(
-            xyz,
-            xyzToDeposit,
+            vlr,
+            vlrToDeposit,
             ethers.ZeroAddress,
             encodedMessage,
           );
-        expect(resultWithCorrectXyzAmount).to.equal(true);
+        expect(resultWithCorrectVlrAmount).to.equal(true);
 
-        // Test with incorrect XYZ amount (should revert)
+        // Test with incorrect VLR amount (should revert)
         // Use checksummed address for precise validation
         await expect(
           bridgeStaking
             .connect(spokePool)
             .handleV3AcrossMessage(
-              xyz,
-              incorrectXyzAmount,
+              vlr,
+              incorrectVlrAmount,
               ethers.ZeroAddress,
               encodedMessage,
             ),
@@ -468,9 +468,9 @@ describe('BridgeStaking', function () {
           .to.be.revertedWithCustomError(bridgeStaking, 'AmountMismatch')
           .withArgs(
             key,
-            await xyz.getAddress(),
-            incorrectXyzAmount,
-            xyzToDeposit,
+            await vlr.getAddress(),
+            incorrectVlrAmount,
+            vlrToDeposit,
           );
 
         // Test with correct WETH amount (should pass)
@@ -512,15 +512,15 @@ describe('BridgeStaking', function () {
         const {
           owner: nonSpokePool,
           bridgeStaking,
-          xyz,
+          vlr,
           beneficiary,
         } = await loadFixture(deployBridgeStakingFixture);
 
-        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount,
           beneficiary: beneficiary.address,
@@ -531,7 +531,7 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
@@ -542,8 +542,8 @@ describe('BridgeStaking', function () {
           bridgeStaking
             .connect(nonSpokePool)
             .handleV3AcrossMessage(
-              xyz,
-              xyzToDeposit,
+              vlr,
+              vlrToDeposit,
               ethers.ZeroAddress,
               encodedMessage,
             ),
@@ -551,14 +551,14 @@ describe('BridgeStaking', function () {
       });
 
       it('should revert if not called with correct token', async () => {
-        const { bridgeStaking, seXYZ, beneficiary, spokePool } =
+        const { bridgeStaking, seVLR, beneficiary, spokePool } =
           await loadFixture(deployBridgeStakingFixture);
 
-        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount,
           beneficiary: beneficiary.address,
@@ -569,7 +569,7 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
@@ -578,8 +578,8 @@ describe('BridgeStaking', function () {
 
         await expect(
           bridgeStaking.connect(spokePool).handleV3AcrossMessage(
-            seXYZ, // not XYZ or WETH
-            xyzToDeposit,
+            seVLR, // not VLR or WETH
+            vlrToDeposit,
             ethers.ZeroAddress,
             encodedMessage,
           ),
@@ -587,14 +587,14 @@ describe('BridgeStaking', function () {
       });
 
       it('should revert if called when contract is paused', async () => {
-        const { owner, bridgeStaking, xyz, beneficiary, spokePool } =
+        const { owner, bridgeStaking, vlr, beneficiary, spokePool } =
           await loadFixture(deployBridgeStakingFixture);
 
-        // id, chain id XYZAmount, WETHAmount, beneficiary
+        // id, chain id VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount: minBptAmount,
           beneficiary: beneficiary.address,
@@ -605,7 +605,7 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
@@ -619,8 +619,8 @@ describe('BridgeStaking', function () {
           bridgeStaking
             .connect(spokePool)
             .handleV3AcrossMessage(
-              xyz,
-              xyzToDeposit,
+              vlr,
+              vlrToDeposit,
               ethers.ZeroAddress,
               encodedMessage,
             ),
@@ -628,14 +628,14 @@ describe('BridgeStaking', function () {
       });
 
       it('should revert if called with sending tokens first', async () => {
-        const { bridgeStaking, xyz, beneficiary, spokePool } =
+        const { bridgeStaking, vlr, beneficiary, spokePool } =
           await loadFixture(deployBridgeStakingFixture);
 
-        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount,
           beneficiary: beneficiary.address,
@@ -646,7 +646,7 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
@@ -658,8 +658,8 @@ describe('BridgeStaking', function () {
           bridgeStaking
             .connect(spokePool)
             .handleV3AcrossMessage(
-              xyz,
-              xyzToDeposit,
+              vlr,
+              vlrToDeposit,
               ethers.ZeroAddress,
               encodedMessage,
             ),
@@ -670,14 +670,14 @@ describe('BridgeStaking', function () {
       });
 
       it('should revert with TokensAlreadyReceived when sending same token twice', async () => {
-        const { bridgeStaking, xyz, spokePool, beneficiary } =
+        const { bridgeStaking, vlr, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
 
         // Create message data and encode it
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount: minBptAmount,
           beneficiary: beneficiary.address,
@@ -688,43 +688,43 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
-        // Send XYZ first time (should succeed)
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        // Send VLR first time (should succeed)
+        await vlr.connect(spokePool).transfer(bridgeStaking, vlrToDeposit);
         await bridgeStaking
           .connect(spokePool)
           .handleV3AcrossMessage(
-            xyz,
-            xyzToDeposit,
+            vlr,
+            vlrToDeposit,
             ethers.ZeroAddress,
             encodedMessage,
           );
 
         // Calculate key for error assertion
         const key = ethers.keccak256(encodedMessage);
-        const xyzAddressChecksummed = await ethers.getAddress(
-          await xyz.getAddress(),
+        const vlrAddressChecksummed = await ethers.getAddress(
+          await vlr.getAddress(),
         );
 
-        // Try sending XYZ again with same message (should revert)
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        // Try sending VLR again with same message (should revert)
+        await vlr.connect(spokePool).transfer(bridgeStaking, vlrToDeposit);
         await expect(
           bridgeStaking
             .connect(spokePool)
             .handleV3AcrossMessage(
-              xyz,
-              xyzToDeposit,
+              vlr,
+              vlrToDeposit,
               ethers.ZeroAddress,
               encodedMessage,
             ),
         )
           .to.be.revertedWithCustomError(bridgeStaking, 'TokensAlreadyReceived')
-          .withArgs(key, xyzAddressChecksummed);
+          .withArgs(key, vlrAddressChecksummed);
       });
 
       it('should revert with TokensAlreadyReceived when sending WETH twice', async () => {
@@ -735,7 +735,7 @@ describe('BridgeStaking', function () {
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount: minBptAmount,
           beneficiary: beneficiary.address,
@@ -746,7 +746,7 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
@@ -792,17 +792,17 @@ describe('BridgeStaking', function () {
 
   describe('Admin', function () {
     describe('rescuePendingFunds', function () {
-      it('should resque pending XYZ tokens', async () => {
-        const { owner, bridgeStaking, xyz, spokePool, beneficiary } =
+      it('should resque pending VLR tokens', async () => {
+        const { owner, bridgeStaking, vlr, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
 
-        const beneficiaryBalanceBefore = await xyz.balanceOf(beneficiary);
+        const beneficiaryBalanceBefore = await vlr.balanceOf(beneficiary);
 
-        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount,
           beneficiary: beneficiary.address,
@@ -813,20 +813,20 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
 
-        // Send xyz and call handler
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        // Send vlr and call handler
+        await vlr.connect(spokePool).transfer(bridgeStaking, vlrToDeposit);
         await bridgeStaking
           .connect(spokePool)
           .handleV3AcrossMessage(
-            xyz,
-            xyzToDeposit,
+            vlr,
+            vlrToDeposit,
             ethers.ZeroAddress,
             encodedMessage,
           );
@@ -838,17 +838,17 @@ describe('BridgeStaking', function () {
           .to.emit(bridgeStaking, 'StakingFundsRescued')
           .withArgs(
             messageData.beneficiary,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             false,
             encodedMessage,
           );
 
         // Check
-        const beneficiaryBalanceAfter = await xyz.balanceOf(beneficiary);
-        const receivedXyzAmount =
+        const beneficiaryBalanceAfter = await vlr.balanceOf(beneficiary);
+        const receivedVlrAmount =
           beneficiaryBalanceAfter - beneficiaryBalanceBefore;
 
-        expect(receivedXyzAmount).to.equal(messageData.xyzAmount);
+        expect(receivedVlrAmount).to.equal(messageData.vlrAmount);
       });
 
       it('should withdraw pending WETH tokens', async () => {
@@ -857,11 +857,11 @@ describe('BridgeStaking', function () {
 
         const beneficiaryBalanceBefore = await weth.balanceOf(beneficiary);
 
-        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount,
           beneficiary: beneficiary.address,
@@ -872,14 +872,14 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
 
-        // Send xyz and call handler
+        // Send vlr and call handler
         await weth.connect(spokePool).deposit({ value: ethToDeposit });
         await weth.connect(spokePool).transfer(bridgeStaking, ethToDeposit);
         await bridgeStaking
@@ -912,14 +912,14 @@ describe('BridgeStaking', function () {
       });
 
       it('should revert if caller is not owner or beneficiary', async () => {
-        const { bridgeStaking, xyz, spokePool, beneficiary } =
+        const { bridgeStaking, vlr, spokePool, beneficiary } =
           await loadFixture(deployBridgeStakingFixture);
 
-        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount,
           beneficiary: beneficiary.address,
@@ -930,20 +930,20 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
 
-        // Send xyz and call handler
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        // Send vlr and call handler
+        await vlr.connect(spokePool).transfer(bridgeStaking, vlrToDeposit);
         await bridgeStaking
           .connect(spokePool)
           .handleV3AcrossMessage(
-            xyz,
-            xyzToDeposit,
+            vlr,
+            vlrToDeposit,
             ethers.ZeroAddress,
             encodedMessage,
           );
@@ -959,11 +959,11 @@ describe('BridgeStaking', function () {
           deployBridgeStakingFixture,
         );
 
-        // id, chain id, XYZAmount, WETHAmount, beneficiary
+        // id, chain id, VLRAmount, WETHAmount, beneficiary
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount,
           beneficiary: beneficiary.address,
@@ -974,7 +974,7 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
@@ -991,19 +991,19 @@ describe('BridgeStaking', function () {
         const {
           owner,
           bridgeStaking,
-          seXYZ,
-          xyz,
+          seVLR,
+          vlr,
           weth,
           spokePool,
           beneficiary,
         } = await loadFixture(deployBridgeStakingFixture);
 
-        const stakeBalanceBefore = await seXYZ.balanceOf(beneficiary);
+        const stakeBalanceBefore = await seVLR.balanceOf(beneficiary);
 
         const messageData = {
           id: 0,
           chainId: 1,
-          xyzAmount: xyzToDeposit,
+          vlrAmount: vlrToDeposit,
           wethAmount: ethToDeposit,
           minBptAmount,
           beneficiary: beneficiary.address,
@@ -1014,20 +1014,20 @@ describe('BridgeStaking', function () {
           [
             messageData.id,
             messageData.chainId,
-            messageData.xyzAmount,
+            messageData.vlrAmount,
             messageData.wethAmount,
             messageData.minBptAmount,
             messageData.beneficiary,
           ],
         );
 
-        // Send xyz and call handler
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        // Send vlr and call handler
+        await vlr.connect(spokePool).transfer(bridgeStaking, vlrToDeposit);
         await bridgeStaking
           .connect(spokePool)
           .handleV3AcrossMessage(
-            xyz,
-            xyzToDeposit,
+            vlr,
+            vlrToDeposit,
             ethers.ZeroAddress,
             encodedMessage,
           );
@@ -1045,7 +1045,7 @@ describe('BridgeStaking', function () {
           );
 
         // Check balance
-        const stakeBalanceAfter = await seXYZ.balanceOf(beneficiary);
+        const stakeBalanceAfter = await seVLR.balanceOf(beneficiary);
 
         expect(stakeBalanceAfter).to.be.gt(stakeBalanceBefore);
 
@@ -1061,25 +1061,25 @@ describe('BridgeStaking', function () {
 
     describe('withdrawUnallocatedTokens', function () {
       it('should withdraw unallocated funds', async () => {
-        const { bridgeStaking, owner, spokePool, xyz } = await loadFixture(
+        const { bridgeStaking, owner, spokePool, vlr } = await loadFixture(
           deployBridgeStakingFixture,
         );
 
-        const balanceBefore = await xyz.balanceOf(owner);
+        const balanceBefore = await vlr.balanceOf(owner);
 
         // Send some tokens
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        await vlr.connect(spokePool).transfer(bridgeStaking, vlrToDeposit);
 
         // Withdraw them
         await bridgeStaking
           .connect(owner)
-          .withdrawUnallocatedTokens(xyz, owner);
+          .withdrawUnallocatedTokens(vlr, owner);
 
         // Check
-        const balanceAfter = await xyz.balanceOf(owner);
+        const balanceAfter = await vlr.balanceOf(owner);
         const received = balanceAfter - balanceBefore;
 
-        expect(received).to.equal(xyzToDeposit);
+        expect(received).to.equal(vlrToDeposit);
       });
 
       it('should revert if called by non owner', async () => {
@@ -1088,15 +1088,15 @@ describe('BridgeStaking', function () {
           bridgeStaking,
           owner,
           spokePool,
-          xyz,
+          vlr,
         } = await loadFixture(deployBridgeStakingFixture);
 
         // Send some tokens
-        await xyz.connect(spokePool).transfer(bridgeStaking, xyzToDeposit);
+        await vlr.connect(spokePool).transfer(bridgeStaking, vlrToDeposit);
 
         // Try withdrawing them
         await expect(
-          bridgeStaking.connect(nonOwner).withdrawUnallocatedTokens(xyz, owner),
+          bridgeStaking.connect(nonOwner).withdrawUnallocatedTokens(vlr, owner),
         ).to.be.revertedWithCustomError(
           bridgeStaking,
           'OwnableUnauthorizedAccount',
@@ -1104,13 +1104,13 @@ describe('BridgeStaking', function () {
       });
 
       it('should revert if there is nothing to withdraw', async () => {
-        const { bridgeStaking, owner, xyz } = await loadFixture(
+        const { bridgeStaking, owner, vlr } = await loadFixture(
           deployBridgeStakingFixture,
         );
 
         // Try withdrawing
         await expect(
-          bridgeStaking.connect(owner).withdrawUnallocatedTokens(xyz, owner),
+          bridgeStaking.connect(owner).withdrawUnallocatedTokens(vlr, owner),
         ).to.be.revertedWithCustomError(
           bridgeStaking,
           'InsufficientUnallocatedBalance',

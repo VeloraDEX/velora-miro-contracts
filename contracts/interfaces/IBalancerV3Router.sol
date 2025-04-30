@@ -5,8 +5,8 @@ pragma solidity ^0.8.4;
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// @title Interface for the Balancer V3 Router
-/// @notice Streamlined interface for seXYZ contract interactions with Balancer V3
-/// @dev Only includes methods used in the seXYZ contract
+/// @notice Streamlined interface for seVLR contract interactions with Balancer V3
+/// @dev Only includes methods used in the seVLR contract
 interface IBalancerV3Router {
     /// @notice Add unbalanced liquidity to a Balancer V3 pool
     /// @param pool The address of the pool to add liquidity to

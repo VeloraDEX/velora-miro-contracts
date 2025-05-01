@@ -31,7 +31,6 @@ Supports following migration routes:
 - `sePSP1` + `(W)ETH` -> `seVLR`
 
 Also supports following cross-chain migrations using `Across` protocol:
-- `seVLR` -> `seVLR`
 - `sePSP2` -> `seVLR`
 
 ### BridgeStaking

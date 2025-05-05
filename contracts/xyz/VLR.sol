@@ -10,7 +10,7 @@ import "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 
-/// @title XYZ Token
+/// @title VLR Token
 /// @dev This contract implements a full-featured ERC20 token with the following features:
 ///
 /// - Fixed initial supply of 2 billion tokens
@@ -18,7 +18,7 @@ import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 /// - One-year cooldown between mint operations
 /// - ERC20Permit for improved UX with gasless approvals
 /// - Token Recovery: Ability to recover accidentally sent tokens
-contract XYZ is IERC165, Ownable, ERC20, ERC20Burnable, ERC20Permit {
+contract VLR is IERC165, Ownable, ERC20, ERC20Burnable, ERC20Permit {
     using SafeTransferLib for address;
 
     // Events for tracking operations
@@ -47,7 +47,7 @@ contract XYZ is IERC165, Ownable, ERC20, ERC20Burnable, ERC20Permit {
 
     /// @notice Constructor that initializes the token with its fixed initial supply
     /// @param _owner Address that will be set as the owner and receive the initial supply
-    constructor(address _owner) ERC20("XYZToken", "XYZ") ERC20Permit("XYZToken") Ownable(_owner) {
+    constructor(address _owner) ERC20("Velora", "VLR") ERC20Permit("Velora") Ownable(_owner) {
         // Revert if owner is zero address
         if (_owner == address(0)) revert ZeroAddressNotAllowed();
 
@@ -87,7 +87,7 @@ contract XYZ is IERC165, Ownable, ERC20, ERC20Burnable, ERC20Permit {
         if (_token == address(0)) revert ZeroAddressNotAllowed();
         if (_to == address(0)) revert ZeroAddressNotAllowed();
         if (_amount == 0) revert ZeroAmountNotAllowed();
-        // Prevent recovering the base token (XYZ)
+        // Prevent recovering the base token (VLR)
         if (_token == address(this)) revert CannotRecoverBaseToken();
 
         // Transfer the tokens to the specified address

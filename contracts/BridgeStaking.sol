@@ -7,14 +7,14 @@ import { Pausable } from "@openzeppelin/contracts/utils/Pausable.sol";
 
 // Interfaces
 import { IBridgeStaking } from "./interfaces/IBridgeStaking.sol";
-import { ISeXYZ } from "./interfaces/ISeXYZ.sol";
+import { ISeVLR } from "./interfaces/ISeVLR.sol";
 
 // Libraries
 import { SafeTransferLib } from "solady/src/utils/SafeTransferLib.sol";
 import { ERC20UtilsLib } from "./libraries/ERC20UtilsLib.sol";
 
 /// @title Bridge Staking
-/// @notice Contract responsible for staking on destination chain during seXYZ cross-chain bridging
+/// @notice Contract responsible for staking on destination chain during seVLR cross-chain bridging
 /// @author Laita Labs
 contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     /*//////////////////////////////////////////////////////////////
@@ -31,14 +31,14 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     /// @notice Across protocol's Spoke Pool address
     address public immutable SPOKE_POOL;
 
-    /// @notice XYZ token address
-    address public immutable XYZ;
+    /// @notice VLR token address
+    address public immutable VLR;
 
     /// @notice WETH token address
     address public immutable WETH;
 
-    /// @notice seXYZ staked token address
-    address public immutable SE_XYZ;
+    /// @notice seVLR staked token address
+    address public immutable SE_VLR;
 
     /*//////////////////////////////////////////////////////////////
                             VARIABLES
@@ -46,7 +46,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
 
     /// @dev Map the hash of the updatedMessage to its Staking.
     ///      The same updatedMessage should be provided in separate calls:
-    ///         - One for XYZ
+    ///         - One for VLR
     ///         - One for WETH
     mapping(bytes32 hash => Staking data) public stakingData;
 
@@ -58,12 +58,12 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @param spokePool The address of Across spoke pool
-    /// @param seXYZ The address of staked XYZ
-    constructor(address spokePool, address seXYZ) Ownable(msg.sender) {
+    /// @param seVLR The address of staked VLR
+    constructor(address spokePool, address seVLR) Ownable(msg.sender) {
         SPOKE_POOL = spokePool;
-        SE_XYZ = seXYZ;
-        XYZ = ISeXYZ(SE_XYZ).XYZ();
-        WETH = ISeXYZ(SE_XYZ).WETH();
+        SE_VLR = seVLR;
+        VLR = ISeVLR(SE_VLR).VLR();
+        WETH = ISeVLR(SE_VLR).WETH();
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -78,10 +78,10 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         _;
     }
 
-    /// @notice Reverts if given token is not WETH or XYZ
+    /// @notice Reverts if given token is not WETH or VLR
     /// @param token Token address
     modifier onlyStakedToken(address token) {
-        if (token != XYZ && token != WETH) {
+        if (token != VLR && token != WETH) {
             revert InvalidStakedToken();
         }
         _;
@@ -92,13 +92,13 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     //////////////////////////////////////////////////////////////*/
 
     /// @notice Called by another contract (or system) to handle cross-chain messages.
-    /// @param receivedToken  The token being delivered in this transaction (must be XYZ or WETH)
+    /// @param receivedToken  The token being delivered in this transaction (must be VLR or WETH)
     /// @param receivedAmount The amount of `receivedToken` delivered
     /// @param {sender}       The caller (for reference if needed)
     /// @param updatedMessage Encoded data: (
     ///                         unit256 id,
     ///                         unit256 sourceChainId,
-    ///                         uint256 XYZAmount,
+    ///                         uint256 VLRAmount,
     ///                         uint256 WETHAmount,
     ///                         unit256 minBptAmount,
     ///                         address beneficiary
@@ -117,7 +117,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
 
         (
             uint256 sourceChainId,
-            uint256 xyzAmount,
+            uint256 vlrAmount,
             uint256 wethAmount,
             uint256 minBptAmount,
             address beneficiary
@@ -132,13 +132,13 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         // If this record does NOT_EXIST yet => beneficiary == address(0)
         if (info.beneficiary == address(0)) {
             // Initialize it
-            info.xyzAmount = xyzAmount;
+            info.vlrAmount = vlrAmount;
             info.wethAmount = wethAmount;
             info.beneficiary = beneficiary;
         }
 
         // If both tokens are already received, we consider it "EXECUTED"
-        if (info.xyzReceived && info.wethReceived) {
+        if (info.vlrReceived && info.wethReceived) {
             revert AlreadyExecuted(key);
         }
 
@@ -156,14 +156,14 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         pure
         returns (
             uint256 sourceChainId,
-            uint256 xyzAmount,
+            uint256 vlrAmount,
             uint256 wethAmount,
             uint256 minBptAmount,
             address beneficiary
         )
     {
-        // id, chain id, XYZAmount, WETHAmount, minBptAmount, beneficiary
-        (, sourceChainId, xyzAmount, wethAmount, minBptAmount, beneficiary) = abi.decode(
+        // id, chain id, VLRAmount, WETHAmount, minBptAmount, beneficiary
+        (, sourceChainId, vlrAmount, wethAmount, minBptAmount, beneficiary) = abi.decode(
             message,
             (uint256, uint256, uint256, uint256, uint256, address)
         );
@@ -181,20 +181,20 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         uint256 receivedAmount,
         bytes32 key
     ) internal {
-        // Check amounts based on whether it's XYZ or WETH
-        if (receivedToken == XYZ) {
-            // Must match the XYZAmount
-            if (receivedAmount != info.xyzAmount) {
-                revert AmountMismatch(key, XYZ, receivedAmount, info.xyzAmount);
+        // Check amounts based on whether it's VLR or WETH
+        if (receivedToken == VLR) {
+            // Must match the VLRAmount
+            if (receivedAmount != info.vlrAmount) {
+                revert AmountMismatch(key, VLR, receivedAmount, info.vlrAmount);
             }
 
-            // Check if XYZ has already been received
-            if (info.xyzReceived) {
-                revert TokensAlreadyReceived(key, XYZ);
+            // Check if VLR has already been received
+            if (info.vlrReceived) {
+                revert TokensAlreadyReceived(key, VLR);
             }
 
-            allocatedTokens[XYZ] += receivedAmount;
-            info.xyzReceived = true;
+            allocatedTokens[VLR] += receivedAmount;
+            info.vlrReceived = true;
         } else {
             // Must match the WETHAmount
             if (receivedAmount != info.wethAmount) {
@@ -222,11 +222,11 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         uint256 minBptAmount,
         bytes calldata updatedMessage
     ) internal returns (bool) {
-        if (!info.xyzReceived || !info.wethReceived) {
+        if (!info.vlrReceived || !info.wethReceived) {
             // Emit StakeBridgingPending
             emit StakeBridgingPending(
                 info.beneficiary,
-                info.xyzAmount,
+                info.vlrAmount,
                 info.wethAmount,
                 info.wethReceived,
                 sourceChainId,
@@ -236,17 +236,17 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         }
 
         // 3. If both tokens are now received, proceed with staking
-        XYZ.safeApprove(address(SE_XYZ), info.xyzAmount);
-        WETH.safeApprove(address(SE_XYZ), info.wethAmount);
+        VLR.safeApprove(address(SE_VLR), info.vlrAmount);
+        WETH.safeApprove(address(SE_VLR), info.wethAmount);
 
         // Stake tokens
-        try ISeXYZ(SE_XYZ).depositXYZAndWeth(info.xyzAmount, info.wethAmount, minBptAmount, info.beneficiary, "") {
-            allocatedTokens[XYZ] -= info.xyzAmount;
+        try ISeVLR(SE_VLR).depositVLRAndWeth(info.vlrAmount, info.wethAmount, minBptAmount, info.beneficiary, "") {
+            allocatedTokens[VLR] -= info.vlrAmount;
             allocatedTokens[WETH] -= info.wethAmount;
 
             emit StakeBridgingExecuted(
                 info.beneficiary,
-                info.xyzAmount,
+                info.vlrAmount,
                 info.wethAmount,
                 sourceChainId,
                 updatedMessage
@@ -254,7 +254,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
 
             return true;
         } catch {
-            emit StakeBridgingFailed(info.beneficiary, info.xyzAmount, info.wethAmount, sourceChainId, updatedMessage);
+            emit StakeBridgingFailed(info.beneficiary, info.vlrAmount, info.wethAmount, sourceChainId, updatedMessage);
             _rescuePendingFunds(info, updatedMessage);
             return false;
         }
@@ -280,7 +280,7 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
         }
 
         // Make sure staking has not been executed
-        if (info.xyzReceived && info.wethReceived) {
+        if (info.vlrReceived && info.wethReceived) {
             revert StakingAlreadyExecuted();
         }
 
@@ -290,14 +290,14 @@ contract BridgeStaking is IBridgeStaking, Ownable, Pausable {
     /// @notice Internal version of rescuePendingFunds
     /// @param updatedMessage The same message used in handleV3AcrossMessage
     function _rescuePendingFunds(Staking storage info, bytes memory updatedMessage) internal {
-        // If XYZ was received, transfer it to the beneficiary
-        if (info.xyzReceived) {
-            info.xyzReceived = false;
-            allocatedTokens[XYZ] -= info.xyzAmount;
-            XYZ.safeTransfer(info.beneficiary, info.xyzAmount);
+        // If VLR was received, transfer it to the beneficiary
+        if (info.vlrReceived) {
+            info.vlrReceived = false;
+            allocatedTokens[VLR] -= info.vlrAmount;
+            VLR.safeTransfer(info.beneficiary, info.vlrAmount);
 
             // Emit `StakingFundsRescued` event
-            emit StakingFundsRescued(info.beneficiary, info.xyzAmount, false, updatedMessage);
+            emit StakingFundsRescued(info.beneficiary, info.vlrAmount, false, updatedMessage);
         }
 
         // If WETH was received, transfer it to the beneficiary

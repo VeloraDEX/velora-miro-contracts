@@ -1,34 +1,34 @@
 import { buildModule } from '@nomicfoundation/hardhat-ignition/modules';
 
-const seXYZModule = buildModule('seXYZModule', m => {
-  const asset = m.getParameter('XYZ_WETH_BPT');
+const seVLRModule = buildModule('seVLRModule', m => {
+  const asset = m.getParameter('VLR_WETH_BPT');
   const timeLockDuration = m.getParameter('timeLockDuration');
   const minTimeLockDuration = m.getParameter('minTimeLockDuration');
   const maxTimeLockDuration = m.getParameter('maxTimeLockDuration');
   const balancerVault = m.getParameter('balancerVault');
-  const xyzAddress = m.getParameter('XYZ');
+  const vlrAddress = m.getParameter('VLR');
   const wethAddress = m.getParameter('WETH');
-  const poolId = m.getParameter('XYZ_WETH_POOL_ID');
+  const poolId = m.getParameter('VLR_WETH_POOL_ID');
 
-  const xyz = m.contractAt('IERC20', xyzAddress, {
+  const vlr = m.contractAt('IERC20', vlrAddress, {
     id: 'USDC',
   });
   const weth = m.contractAt('WETH', wethAddress, {
     id: 'WETH',
   });
 
-  const seXYZ = m.contract('seXYZ', [
+  const seVLR = m.contract('seVLR', [
     asset,
     timeLockDuration,
     minTimeLockDuration,
     maxTimeLockDuration,
     balancerVault,
-    xyzAddress,
+    vlrAddress,
     wethAddress,
     poolId,
   ]);
 
-  return { seXYZ, xyz, weth };
+  return { seVLR, vlr, weth };
 });
 
-export default seXYZModule;
+export default seVLRModule;

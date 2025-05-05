@@ -1,19 +1,19 @@
 import { buildModule } from '@nomicfoundation/hardhat-ignition/modules';
-import seUSDCModule from './seXYZ';
+import seUSDCModule from './seVLR';
 
 const BridgeStakingModule = buildModule('BridgeStakingModule', m => {
-  const { seXYZ, xyz, weth } = m.useModule(seUSDCModule);
+  const { seVLR, vlr, weth } = m.useModule(seUSDCModule);
 
   const SPOKE_POOL = m.getParameter('SPOKE_POOL');
 
   const bridgeStaking = m.contract('BridgeStaking', [
     SPOKE_POOL,
-    xyz,
+    vlr,
     weth,
-    seXYZ,
+    seVLR,
   ]);
 
-  return { bridgeStaking, seXYZ, xyz, weth };
+  return { bridgeStaking, seVLR, vlr, weth };
 });
 
 export default BridgeStakingModule;

@@ -13,14 +13,14 @@ interface IBridgeStaking is IAcrossMessageHandler {
 
     /// @notice Struct containing data to track staking process
     struct Staking {
-        /// @notice Address to receive the staking seXYZ tokens
+        /// @notice Address to receive the staking seVLR tokens
         address beneficiary;
-        /// @notice Indicates if XYZ token was received for the staking
-        bool xyzReceived;
+        /// @notice Indicates if VLR token was received for the staking
+        bool vlrReceived;
         /// @notice Indicates if WETH token was received for the staking
         bool wethReceived;
-        /// @notice XYZ amount to stake
-        uint256 xyzAmount;
+        /// @notice VLR amount to stake
+        uint256 vlrAmount;
         /// @notice WETH amount to stake
         uint256 wethAmount;
     }
@@ -72,14 +72,14 @@ interface IBridgeStaking is IAcrossMessageHandler {
 
     /// @notice One of two Across deposits were filled, staking is pending
     /// @param user Beneficiary of the staking
-    /// @param xyzAmount XYZ amount to bridge & stake
+    /// @param vlrAmount VLR amount to bridge & stake
     /// @param wethAmount WETH amount to bridge & stake
-    /// @param wethReceived true in case WETH was received, false in case XYZ
+    /// @param wethReceived true in case WETH was received, false in case VLR
     /// @param sourceChainId Source chain
     /// @param message Encoded message for `handleAcrossMessage`
     event StakeBridgingPending(
         address indexed user,
-        uint256 indexed xyzAmount,
+        uint256 indexed vlrAmount,
         uint256 indexed wethAmount,
         bool wethReceived,
         uint256 sourceChainId,
@@ -89,13 +89,13 @@ interface IBridgeStaking is IAcrossMessageHandler {
     /// @notice Stake bridging has been failed after receiving second Across deposit,
     ///         funds are refunded to the beneficiary
     /// @param user Beneficiary of the staking
-    /// @param xyzAmount XYZ amount to bridge & stake
+    /// @param vlrAmount VLR amount to bridge & stake
     /// @param wethAmount WETH amount to bridge & stake
     /// @param sourceChainId Source chain
     /// @param message Encoded message for `handleAcrossMessage`
     event StakeBridgingFailed(
         address indexed user,
-        uint256 indexed xyzAmount,
+        uint256 indexed vlrAmount,
         uint256 indexed wethAmount,
         uint256 sourceChainId,
         bytes message
@@ -103,13 +103,13 @@ interface IBridgeStaking is IAcrossMessageHandler {
 
     /// @notice Stake bridging has been executed after receiving second Across deposit
     /// @param user Beneficiary of the staking
-    /// @param xyzAmount XYZ amount to bridge & stake
+    /// @param vlrAmount VLR amount to bridge & stake
     /// @param wethAmount WETH amount to bridge & stake
     /// @param sourceChainId Source chain
     /// @param message Encoded message for `handleAcrossMessage`
     event StakeBridgingExecuted(
         address indexed user,
-        uint256 indexed xyzAmount,
+        uint256 indexed vlrAmount,
         uint256 indexed wethAmount,
         uint256 sourceChainId,
         bytes message
@@ -118,7 +118,7 @@ interface IBridgeStaking is IAcrossMessageHandler {
     /// @notice Staking funds have been rescued and transferred to beneficiary
     /// @param user Beneficiary of the staking
     /// @param amount Amount rescued
-    /// @param wethRescued true in case WETH was rescued, false in case XYZ
+    /// @param wethRescued true in case WETH was rescued, false in case VLR
     /// @param message Encoded message for `handleAcrossMessage`
     event StakingFundsRescued(address indexed user, uint256 indexed amount, bool wethRescued, bytes message);
 

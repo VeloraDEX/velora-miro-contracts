@@ -116,7 +116,7 @@ async function executeMigrateAndBridge() {
       params.destChainId,
       params.beneficiary,
       // pessimistically include `handleV3AcrossMessage` call overhead on dest chain (0.01$)
-      // probably in prod we can include this fee only for XYZ bridging as it would take more time to bridge
+      // probably in prod we can include this fee only for VLR bridging as it would take more time to bridge
       { ...usdcBridgeData, relayerFee: (BigInt(usdcBridgeData.relayerFee) + 10_000n).toString() },
       // pessimistically include `handleV3AcrossMessage` call overhead on dest chain (0.01$)
       { ...wethBridgeData, relayerFee: (BigInt(wethBridgeData.relayerFee) + 357_142_857_142_8n).toString() },

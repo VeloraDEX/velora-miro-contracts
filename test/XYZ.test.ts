@@ -485,9 +485,13 @@ describe('VLR Token', function () {
         await loadFixture(deployVLRFixture);
 
       const value = ethers.parseEther('10');
-      // Use a deadline in the past (block.timestamp - 1 day)
-      const currentTimestamp = Math.floor(Date.now() / 1000);
-      const pastDeadline = currentTimestamp - 86400; // 1 day in the past
+      
+      // Get the current block timestamp
+      const latestBlock = await ethers.provider.getBlock('latest');
+      const blockTimestamp = latestBlock?.timestamp || 0;
+      
+      // Use a deadline that is definitely in the past relative to the block timestamp
+      const pastDeadline = blockTimestamp - 86400; // 1 day before current block timestamp
 
       // Get the current nonce for the owner
       const nonce = await vlr.nonces(deployer);

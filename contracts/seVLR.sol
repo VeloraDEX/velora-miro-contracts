@@ -95,9 +95,10 @@ contract SeVLR is ISeVLR, ERC20Votes, TimeLockedERC20 {
         address beneficiary,
         bytes calldata vlrPermit
     ) external payable {
+        if (minBptOut == 0) revert ZeroMinAmount();
+        
         VLR.permit(vlrPermit);
         VLR.safeTransferFrom(msg.sender, address(this), vlrAmount);
-
         uint256 bptAmount = _addLiquidity(vlrAmount, msg.value, minBptOut, true); // wethIsEth = true since we're using ETH
 
         if (beneficiary == address(0)) {
@@ -115,6 +116,8 @@ contract SeVLR is ISeVLR, ERC20Votes, TimeLockedERC20 {
         address beneficiary,
         bytes calldata vlrPermit
     ) external {
+        if (minBptOut == 0) revert ZeroMinAmount();
+        
         VLR.permit(vlrPermit);
 
         VLR.safeTransferFrom(msg.sender, address(this), vlrAmount);
@@ -139,6 +142,8 @@ contract SeVLR is ISeVLR, ERC20Votes, TimeLockedERC20 {
         uint256 minVLRAmount,
         uint256 minWethAmount
     ) external returns (uint256 vlrAmount, uint256 ethAmount) {
+        if (minVLRAmount == 0 || minWethAmount == 0) revert ZeroMinAmount();
+        
         uint256 bptAmount = _withdraw(id);
         (ethAmount, vlrAmount) = _removeLiquidity(bptAmount, minVLRAmount, minWethAmount, true);
 
@@ -152,6 +157,8 @@ contract SeVLR is ISeVLR, ERC20Votes, TimeLockedERC20 {
         uint256 minVLRAmount,
         uint256 minWethAmount
     ) external returns (uint256 vlrAmount, uint256 wethAmount) {
+        if (minVLRAmount == 0 || minWethAmount == 0) revert ZeroMinAmount();
+        
         uint256 bptAmount = _withdraw(id);
         (wethAmount, vlrAmount) = _removeLiquidity(bptAmount, minVLRAmount, minWethAmount, false);
 
@@ -165,6 +172,8 @@ contract SeVLR is ISeVLR, ERC20Votes, TimeLockedERC20 {
         uint256 minVlrAmount,
         uint256 minWethAmount
     ) external returns (uint256 vlrAmount, uint256 ethAmount) {
+        if (minVlrAmount == 0 || minWethAmount == 0) revert ZeroMinAmount();
+        
         uint256 bptAmount;
 
         // Nothing can overflow
@@ -186,6 +195,8 @@ contract SeVLR is ISeVLR, ERC20Votes, TimeLockedERC20 {
         uint256 minVlrAmount,
         uint256 minWethAmount
     ) external returns (uint256 vlrAmount, uint256 wethAmount) {
+        if (minVlrAmount == 0 || minWethAmount == 0) revert ZeroMinAmount();
+        
         uint256 bptAmount;
 
         // Nothing can overflow

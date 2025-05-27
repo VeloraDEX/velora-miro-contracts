@@ -276,6 +276,20 @@ describe('seVLR', function () {
           expect(seVLRBalanceBefore).to.be.lt(seVLRBalanceAfter);
         });
 
+        it('should revert with ZeroMinAmount when minBptOut is zero for depositVLRAndEth', async function () {
+          const { seVLR, staker, vlr } = await loadFixture(deploySeVLRFixture);
+
+          await vlr
+            .connect(staker)
+            .approve(await seVLR.getAddress(), vlrToDeposit);
+          
+          await expect(
+            seVLR
+              .connect(staker)
+              .depositVLRAndEth(vlrToDeposit, 0, staker, '0x', { value: ethToDeposit })
+          ).to.be.revertedWithCustomError(seVLR, 'ZeroMinAmount');
+        });
+
         it('USDC + ETH, beneficiary is zero address', async function () {
           const { seVLR, staker, vlr } = await loadFixture(deploySeVLRFixture);
 
@@ -320,6 +334,22 @@ describe('seVLR', function () {
 
           expect(vlrBalanceBefore - vlrToDeposit).to.equal(vlrBalanceAfter);
           expect(seVLRBalanceBefore).to.be.lt(seVLRBalanceAfter);
+        });
+
+        it('should revert with ZeroMinAmount when minBptOut is zero for depositVLRAndWeth', async function () {
+          const { seVLR, staker, vlr, weth } = await loadFixture(deploySeVLRFixture);
+
+          await weth.connect(staker).deposit({ value: oneEth });
+          await vlr
+            .connect(staker)
+            .approve(await seVLR.getAddress(), vlrToDeposit);
+          await weth.connect(staker).approve(await seVLR.getAddress(), oneEth);
+          
+          await expect(
+            seVLR
+              .connect(staker)
+              .depositVLRAndWeth(vlrToDeposit, oneEth, 0, staker, '0x')
+          ).to.be.revertedWithCustomError(seVLR, 'ZeroMinAmount');
         });
 
         it('USDC + WETH, beneficiary is zero address', async function () {
@@ -392,6 +422,28 @@ describe('seVLR', function () {
           expect(vlrBalanceAfter).to.be.gt(vlrBalanceBefore);
         });
 
+        it('should revert with ZeroMinAmount when minVLRAmount is zero for withdrawVLRAndWeth', async () => {
+          const { seVLR, staker, depositedAmount } = await deployAndDepositFixture();
+
+          await seVLR.connect(staker).requestWithdraw(depositedAmount);
+          await time.increase(timeLockDuration);
+
+          await expect(
+            seVLR.connect(staker).withdrawVLRAndWeth(0, 0, 1)
+          ).to.be.revertedWithCustomError(seVLR, 'ZeroMinAmount');
+        });
+
+        it('should revert with ZeroMinAmount when minWethAmount is zero for withdrawVLRAndWeth', async () => {
+          const { seVLR, staker, depositedAmount } = await deployAndDepositFixture();
+
+          await seVLR.connect(staker).requestWithdraw(depositedAmount);
+          await time.increase(timeLockDuration);
+
+          await expect(
+            seVLR.connect(staker).withdrawVLRAndWeth(0, 1, 0)
+          ).to.be.revertedWithCustomError(seVLR, 'ZeroMinAmount');
+        });
+
         it('seVLR -> USDC + WETH | multi', async () => {
           const { seVLR, staker, vlr, weth, depositedAmount } =
             await deployAndDepositFixture();
@@ -417,6 +469,32 @@ describe('seVLR', function () {
           expect(vlrBalanceAfter).to.be.gt(vlrBalanceBefore);
         });
 
+        it('should revert with ZeroMinAmount when minVlrAmount is zero for withdrawVLRAndWethMulti', async () => {
+          const { seVLR, staker, depositedAmount } = await deployAndDepositFixture();
+
+          const amountToWithdraw = depositedAmount / 2n;
+          await seVLR.connect(staker).requestWithdraw(amountToWithdraw);
+          await seVLR.connect(staker).requestWithdraw(amountToWithdraw);
+          await time.increase(timeLockDuration);
+
+          await expect(
+            seVLR.connect(staker).withdrawVLRAndWethMulti([0, 1], 0, 1)
+          ).to.be.revertedWithCustomError(seVLR, 'ZeroMinAmount');
+        });
+
+        it('should revert with ZeroMinAmount when minWethAmount is zero for withdrawVLRAndWethMulti', async () => {
+          const { seVLR, staker, depositedAmount } = await deployAndDepositFixture();
+
+          const amountToWithdraw = depositedAmount / 2n;
+          await seVLR.connect(staker).requestWithdraw(amountToWithdraw);
+          await seVLR.connect(staker).requestWithdraw(amountToWithdraw);
+          await time.increase(timeLockDuration);
+
+          await expect(
+            seVLR.connect(staker).withdrawVLRAndWethMulti([0, 1], 1, 0)
+          ).to.be.revertedWithCustomError(seVLR, 'ZeroMinAmount');
+        });
+
         it('seVLR -> USDC + ETH', async () => {
           const { seVLR, staker, vlr, depositedAmount } =
             await deployAndDepositFixture();
@@ -435,6 +513,28 @@ describe('seVLR', function () {
 
           expect(ethBalanceAfter).to.be.gt(ethBalanceBefore);
           expect(vlrBalanceAfter).to.be.gt(vlrBalanceBefore);
+        });
+
+        it('should revert with ZeroMinAmount when minVLRAmount is zero for withdrawVLRAndEth', async () => {
+          const { seVLR, staker, depositedAmount } = await deployAndDepositFixture();
+
+          await seVLR.connect(staker).requestWithdraw(depositedAmount);
+          await time.increase(timeLockDuration);
+
+          await expect(
+            seVLR.connect(staker).withdrawVLRAndEth(0, 0, 1)
+          ).to.be.revertedWithCustomError(seVLR, 'ZeroMinAmount');
+        });
+
+        it('should revert with ZeroMinAmount when minWethAmount is zero for withdrawVLRAndEth', async () => {
+          const { seVLR, staker, depositedAmount } = await deployAndDepositFixture();
+
+          await seVLR.connect(staker).requestWithdraw(depositedAmount);
+          await time.increase(timeLockDuration);
+
+          await expect(
+            seVLR.connect(staker).withdrawVLRAndEth(0, 1, 0)
+          ).to.be.revertedWithCustomError(seVLR, 'ZeroMinAmount');
         });
 
         it('seVLR -> USDC + ETH | multi', async () => {
@@ -460,6 +560,32 @@ describe('seVLR', function () {
 
           expect(ethBalanceAfter).to.be.gt(ethBalanceBefore);
           expect(vlrBalanceAfter).to.be.gt(vlrBalanceBefore);
+        });
+
+        it('should revert with ZeroMinAmount when minVlrAmount is zero for withdrawVLRAndEthMulti', async () => {
+          const { seVLR, staker, depositedAmount } = await deployAndDepositFixture();
+
+          const amountToWithdraw = depositedAmount / 2n;
+          await seVLR.connect(staker).requestWithdraw(amountToWithdraw);
+          await seVLR.connect(staker).requestWithdraw(amountToWithdraw);
+          await time.increase(timeLockDuration);
+
+          await expect(
+            seVLR.connect(staker).withdrawVLRAndEthMulti([0, 1], 0, 1)
+          ).to.be.revertedWithCustomError(seVLR, 'ZeroMinAmount');
+        });
+
+        it('should revert with ZeroMinAmount when minWethAmount is zero for withdrawVLRAndEthMulti', async () => {
+          const { seVLR, staker, depositedAmount } = await deployAndDepositFixture();
+
+          const amountToWithdraw = depositedAmount / 2n;
+          await seVLR.connect(staker).requestWithdraw(amountToWithdraw);
+          await seVLR.connect(staker).requestWithdraw(amountToWithdraw);
+          await time.increase(timeLockDuration);
+
+          await expect(
+            seVLR.connect(staker).withdrawVLRAndEthMulti([0, 1], 1, 0)
+          ).to.be.revertedWithCustomError(seVLR, 'ZeroMinAmount');
         });
 
         it('seVLR -> BPT', async () => {

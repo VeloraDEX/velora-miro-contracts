@@ -10,6 +10,11 @@ This directory contains security audit reports for the ParaSwap Miro Staking pro
 | AstraSec | 2025-05-25 | v2.0 | Full Protocol | `20e9610` → `609701a` | ✅ Issues resolved |
 | PeckShield | 2025-05-30 | v1.0.1 | Miro Staking Contracts | Updated report | ✅ Current |
 
+**Final Audited Commit:** 
+
+This commit [`609701a`](https://github.com/paraswap/paraswap-miro-contracts/commit/609701a) represents the final state of the codebase after all audit findings were resolved.
+
+
 ## Issues Summary
 
 **Total Issues Found:** 7

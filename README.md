@@ -39,6 +39,16 @@ Helper contract, which is responsible for handling staking on destination chain 
 
 Utilizes `Across`'s `AcrossMessageHandler` interface with  `handleV3AcrossMessage` method.
 
+## Security
+
+This codebase has been audited by professional security firms:
+- **PeckShield** (VLR Token & Miro Staking) - February/May 2025
+- **AstraSec** (Full Protocol) - May 2025
+
+All identified security issues have been resolved. See [`audits/`](./audits/) for detailed reports and findings.
+
+**Final Audited Commit:** [`609701a`](https://github.com/paraswap/paraswap-miro-contracts/commit/609701a)
+
 ## Setup
 
 ### Install
